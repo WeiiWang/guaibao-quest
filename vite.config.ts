@@ -84,6 +84,9 @@ export default defineConfig({
       // 更新不打斷：新版本裝好後等著，由 src/ui/updateController.ts 在安全時機才接手（不用 autoUpdate，那會在孩子答題時重新整理）
       registerType: 'prompt',
       includeAssets: ['apple-touch-icon.png'],
+      // 預設 includeManifestIcons: true 會把 manifest 裡的全部圖示（含 512 與 maskable，約 650KB、PNG 不能壓縮）加進預快取，
+      // 蓋過下面 globPatterns「只預快取 192 與 apple-touch」的設定；關掉後圖示只照 globPatterns 走
+      includeManifestIcons: false,
       manifest: {
         name: '乖寶任務',
         short_name: '乖寶任務',
