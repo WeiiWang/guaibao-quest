@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { unlockAudio } from '../../../learning/audioEngine'
 import { playBell, playDrum, playMeow, playXylophone, type DrumKind } from '../../../learning/instruments'
+import { BEAT_MS, canPlay, playLength } from '../../../domain/compose'
 import { FREE_PLAY_GOAL, MUSIC_NOTES, NOTE_COLOR, NOTE_FREQ, anyKeyAdvances, nextNote, songStep, songsFor, voicesFor, type MusicNote, type MusicVoice, type Song, type SongId } from '../../../domain/music'
 import { Icon } from '../../components/Icon'
 import { useLearnerProfile, useLearningSettings } from '../../learningHooks'
@@ -8,6 +9,7 @@ import { Companion, type Pose } from '../adventure/Companion'
 import { GameShell, type GameProps } from './GameShell'
 import type { GameRootProps } from './GameScreen'
 import { TapHint, useReducedMotion, useTimers } from './wHelpers'
+import { ComposeArt, ComposeSlots, PlayArt, StopArt, useComposition } from './MusicComposer'
 import './pg-music.css'
 
 export default function Music({ onExit }: GameRootProps) {
@@ -66,6 +68,10 @@ function MusicGame({ finish, say, toys }: GameProps) {
   const songs = songsFor(toys)
   const voices = voicesFor(toys)
   const [voice, setVoice] = useState<MusicVoice>('xylo')
+  // v8.6 小小作曲家：作曲模式、播放到第幾格（-1 = 沒在播）
+  const comp = useComposition()
+  const [composing, setComposing] = useState(false)
+  const [playAt, setPlayAt] = useState(-1)
 
   const rootRef = useRef<HTMLDivElement>(null)
   const petRef = useRef<HTMLDivElement>(null)
@@ -85,6 +91,8 @@ function MusicGame({ finish, say, toys }: GameProps) {
     hintTimer: null as number | null,
     celebrate: [] as number[],
     pendingFinish: null as number | null,
+    compose: false,
+    playTimer: null as number | null,
   })
   const finishRef = useRef(finish)
   useEffect(() => {
@@ -102,7 +110,7 @@ function MusicGame({ finish, say, toys }: GameProps) {
       cancel(id)
       s.hintTimer = null
     }
-  }, [song, after, cancel])
+  }, [song, composing, after, cancel])
 
   // 離開時還沒送出的禮物照送：隨時可以離開，不會損失東西
   useEffect(() => {
@@ -114,6 +122,19 @@ function MusicGame({ finish, say, toys }: GameProps) {
       }
     }
   }, [])
+
+  // 作曲的歌在播：切到背景就停（回來不會自己接著響）
+  useEffect(() => {
+    const s = live.current
+    const onHide = () => {
+      if (document.visibilityState !== 'hidden' || s.playTimer === null) return
+      cancel(s.playTimer)
+      s.playTimer = null
+      setPlayAt(-1)
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => document.removeEventListener('visibilitychange', onHide)
+  }, [cancel])
 
   const flash = (name: string, color: string) => {
     const el = keyRefs.current.get(name)
@@ -144,6 +165,12 @@ function MusicGame({ finish, say, toys }: GameProps) {
     cancel(s.pendingFinish)
     s.pendingFinish = after(ms, () => {
       s.pendingFinish = null
+      // 禮物卡會蓋住整個畫面：作曲的歌正在播就先停，不會在卡後面一直響、也按不到停
+      if (s.playTimer !== null) {
+        cancel(s.playTimer)
+        s.playTimer = null
+        setPlayAt(-1)
+      }
       finishRef.current()
     })
   }
@@ -185,6 +212,16 @@ function MusicGame({ finish, say, toys }: GameProps) {
   const pressKey = (pressed: MusicNote) => {
     touched()
     const s = live.current
+    if (s.compose) {
+      // 作曲：敲的音填進下一格（填滿了照樣發聲）。不算自由彈的下數
+      stopTune()
+      comp.place(pressed)
+      if (s.soundOn) playKey(s.voice, NOTE_FREQ[pressed])
+      setLast(pressed)
+      flash(pressed, NOTE_COLOR[pressed])
+      dance()
+      return
+    }
     const cur = s.cur
     if (cur) {
       if (anyKeyAdvances(s.band) && performance.now() - s.lastAdvanceAt < SAME_PRESS_MS) return
@@ -215,11 +252,16 @@ function MusicGame({ finish, say, toys }: GameProps) {
     setLast(`drum-${kind}`)
     flash(`drum-${kind}`, kind === 'low' ? '#e8743b' : '#3f9fe6')
     dance()
-    if (!s.cur) countFree()
+    if (!s.cur && !s.compose) countFree()
   }
 
   const pickSong = (id: SongId) => {
     const s = live.current
+    if (s.compose) {
+      stopTune()
+      s.compose = false
+      setComposing(false)
+    }
     // 正在演彈完的慶祝：把排好的收場取消，禮物照送
     s.celebrate.forEach(cancel)
     s.celebrate = []
@@ -236,6 +278,73 @@ function MusicGame({ finish, say, toys }: GameProps) {
     s.lastAdvanceAt = -Infinity
     setSong(next)
     setIndex(0)
+  }
+
+  /** v8.6 停掉作曲的播放 */
+  const stopTune = () => {
+    const s = live.current
+    if (s.playTimer === null) return
+    cancel(s.playTimer)
+    s.playTimer = null
+    setPlayAt(-1)
+  }
+
+  /** v8.6 進出作曲模式。進去時把歌卡的演奏收掉（彈完的慶祝取消，禮物照送） */
+  const toggleCompose = () => {
+    touched()
+    const s = live.current
+    stopTune()
+    if (s.compose) {
+      s.compose = false
+      setComposing(false)
+      return
+    }
+    s.celebrate.forEach(cancel)
+    s.celebrate = []
+    setBig(false)
+    s.cur = null
+    setSong(null)
+    setIndex(0)
+    s.compose = true
+    setComposing(true)
+  }
+
+  /** v8.6 點一格：拿掉那個音 */
+  const clearSlotAt = (i: number) => {
+    touched()
+    stopTune()
+    comp.clear(i)
+  }
+
+  /** v8.6 播放自己的歌：一格一拍，空格是休息，播到最後一個音；寵物跟著跳。播放中再按一次 = 停 */
+  const playTune = () => {
+    touched()
+    const s = live.current
+    if (s.playTimer !== null) {
+      stopTune()
+      return
+    }
+    const tune = comp.tuneRef.current
+    const len = playLength(tune)
+    if (len === 0) return
+    const step = (i: number) => {
+      if (i >= len) {
+        s.playTimer = null
+        setPlayAt(-1)
+        say('pet.play.music.song')
+        return
+      }
+      setPlayAt(i)
+      const note = tune[i]
+      if (note) {
+        if (s.soundOn) playKey(s.voice, NOTE_FREQ[note])
+        setLast(note)
+        flash(note, NOTE_COLOR[note])
+        dance()
+      }
+      s.playTimer = after(BEAT_MS, () => step(i + 1))
+    }
+    step(0)
   }
 
   /** v8.5 換聲音：馬上用新的聲音彈一個音給孩子聽。不算自由彈的下數，也不動正在彈的歌 */
@@ -258,10 +367,12 @@ function MusicGame({ finish, say, toys }: GameProps) {
 
   return (
     <div
-      className={`pg-mus ${song && !big ? 'is-song' : ''}`}
+      className={`pg-mus ${song && !big ? 'is-song' : ''} ${composing ? 'is-compose' : ''}`}
       ref={rootRef}
       data-testid="pg-mus"
-      data-mode={song ? song.id : 'free'}
+      data-mode={composing ? 'compose' : song ? song.id : 'free'}
+      data-tune={comp.tune.map((x) => x ?? '-').join(' ')}
+      data-play-at={playAt}
       data-index={index}
       data-total={song ? song.notes.length : 0}
       data-next={lit ?? ''}
@@ -284,10 +395,39 @@ function MusicGame({ finish, say, toys }: GameProps) {
         ))}
       </div>
 
-      <div className="pg-mus-progress" data-testid="pg-mus-progress" aria-hidden>
-        {song?.notes.map((note, i) => (
-          <i key={i} className={i < index ? 'is-done' : i === index ? 'is-next' : ''} style={{ '--c': NOTE_COLOR[note] } as CSSProperties} />
-        ))}
+      <div className={`pg-mus-mid ${composing ? 'is-compose' : ''}`}>
+        <button
+          type="button"
+          className={`pg-mus-compose ${composing ? 'is-on' : ''}`}
+          onClick={toggleCompose}
+          disabled={!comp.loaded}
+          aria-pressed={composing}
+          aria-label="自己編一首歌"
+          data-testid="pg-mus-compose"
+        >
+          <ComposeArt />
+        </button>
+        {composing ? (
+          <>
+            <ComposeSlots tune={comp.tune} playAt={playAt} onClear={clearSlotAt} />
+            <button
+              type="button"
+              className={`pg-mus-play ${playAt >= 0 ? 'is-playing' : ''}`}
+              onClick={playTune}
+              disabled={!canPlay(comp.tune)}
+              aria-label={playAt >= 0 ? '停下來' : '播放我的歌'}
+              data-testid="pg-mus-play"
+            >
+              {playAt >= 0 ? <StopArt /> : <PlayArt />}
+            </button>
+          </>
+        ) : (
+          <div className="pg-mus-progress" data-testid="pg-mus-progress" aria-hidden>
+            {song?.notes.map((note, i) => (
+              <i key={i} className={i < index ? 'is-done' : i === index ? 'is-next' : ''} style={{ '--c': NOTE_COLOR[note] } as CSSProperties} />
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="pg-mus-stage">

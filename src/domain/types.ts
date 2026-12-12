@@ -1,5 +1,6 @@
 import type { MaterialCost, MaterialId } from '../learning/types'
 import type { Species } from './species'
+import type { MusicNote } from './music'
 
 export type TaskStatus = 'todo' | 'pending' | 'approved' | 'rejected'
 export type LedgerKind = 'task' | 'bonus' | 'penalty' | 'purchase'
@@ -227,6 +228,8 @@ export interface Settings {
   townVisited?: boolean
   /** v8.5 越玩越多：每個遊戲玩完幾次（遊戲 id → 次數）。新玩具與格子上的星星只看這個 */
   playCount?: Record<string, number>
+  /** v8.6 小小作曲家：音樂會裡編的那首歌（8 格，null 是空格）。每個孩子各自一首；沒有這欄 = 8 個空格 */
+  musicComposition?: (MusicNote | null)[]
   /** v5：上一次送今日小禮物的日期（YYYY-MM-DD） */
   lastGiftDate?: string
   /** v5：收到的貼紙（public/art 素材名，不重複） */

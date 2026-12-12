@@ -33,6 +33,24 @@
 .pg-mus-progress i.is-done { background: var(--c); box-shadow: 0 1px 2px rgb(0 0 0 / 0.2); }
 .pg-mus-progress i.is-next { background: #fff; box-shadow: 0 0 0 2.5px var(--c); }
 
+/* v8.6 中間這一排：左邊是「自己編一首歌」，右邊是歌的進度；作曲時換成 8 個格子和播放鍵 */
+.pg-mus-mid { --slot: clamp(56px, 7.4vmin, 76px); display: flex; align-items: center; justify-content: center; gap: clamp(6px, 1.4vmin, 14px); min-width: 0; }
+.pg-mus-mid .pg-mus-progress { flex: 1 1 0; min-width: 0; }
+.pg-mus-compose, .pg-mus-play { flex: none; width: var(--slot); height: var(--slot); padding: 6px; border: 0; border-radius: 20px; background: rgb(255 255 255 / 0.92); box-shadow: 0 4px 0 rgb(0 0 0 / 0.1), 0 7px 14px rgb(60 40 90 / 0.16); -webkit-tap-highlight-color: transparent; }
+.pg-mus-compose svg, .pg-mus-play svg { display: block; pointer-events: none; }
+.pg-mus-compose.is-on { background: #fff3c4; box-shadow: 0 0 0 4px #ffb13d, 0 4px 0 rgb(0 0 0 / 0.1), 0 8px 18px rgb(120 80 10 / 0.26); }
+.pg-mus-compose:disabled { opacity: 0.6; }
+.pg-mus-play { padding: 12px; border-radius: 50%; background: #62bf5a; }
+.pg-mus-play.is-playing { background: #ef7a3c; }
+.pg-mus-play:disabled { background: rgb(255 255 255 / 0.7); }
+.pg-mus-play:disabled svg path { fill: #c9bfd8; stroke: #c9bfd8; }
+.pg-mus-slots { flex: 0 1 auto; min-width: 0; display: grid; grid-template-columns: repeat(8, minmax(40px, var(--slot))); gap: clamp(4px, 0.9vmin, 9px); }
+.pg-mus-slot { position: relative; width: 100%; height: var(--slot); padding: 0; border: 0; border-radius: 16px; display: grid; place-items: center; background: rgb(255 255 255 / 0.55); box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.95); -webkit-tap-highlight-color: transparent; transition: transform 0.12s ease-out; }
+.pg-mus-slot.is-filled { background: var(--c); box-shadow: inset 0 -5px 0 rgb(0 0 0 / 0.14), 0 3px 6px rgb(60 40 90 / 0.2); }
+.pg-mus-slot.is-next { box-shadow: inset 0 0 0 3px rgb(255 255 255 / 0.95), 0 0 0 4px #ffb13d; }
+.pg-mus-slot.is-play { transform: translateY(-14%) scale(1.1); box-shadow: 0 0 0 4px #fff, 0 0 18px 6px rgb(255 240 150 / 0.95); }
+.pg-mus-slot svg { pointer-events: none; }
+
 /* 舞台：鼓在兩邊，寵物在中間 */
 .pg-mus-stage { min-height: 0; display: flex; align-items: flex-end; justify-content: center; gap: clamp(8px, 4vmin, 48px); }
 .pg-mus-pet { flex: none; height: min(100%, 46vmin); aspect-ratio: 1; transform-origin: 50% 100%; }
@@ -87,7 +105,7 @@
 /* 手機直向：木琴改直排在左（每鍵夠寬也夠高），寵物與鼓在右 */
 @media (max-width: 600px) and (orientation: portrait) {
   .pg-mus { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
-  .pg-mus-cards, .pg-mus-progress { grid-column: 1 / -1; }
+  .pg-mus-cards, .pg-mus-mid { grid-column: 1 / -1; }
   .pg-mus-cards { padding: 0 0 0 66px; }
   .pg-mus-xylo { grid-column: 1; grid-row: 3; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(8, minmax(56px, 1fr)); }
   .pg-mus-stage { grid-column: 2; grid-row: 3; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
@@ -103,12 +121,23 @@
   .pg-mus-rail.is-b { top: 0; left: 78%; }
   .pg-mus-bar { flex-direction: row; padding: 0 9%; width: var(--len); height: 100%; background: linear-gradient(180deg, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 40%, rgb(0 0 0 / 0.08)), var(--c); }
   .pg-mus-note { --side: 0; }
+  /* v8.6 作曲：這裡高度最緊（木琴 8 鍵直排），中間那排不加高。作曲鍵放在右欄最上面；
+     作曲時右欄換成 2 × 4 的格子和播放鍵，寵物留在下面跟著跳（鼓和換聲音先收起來，回自由彈再出現） */
+  .pg-mus-mid { --slot: 56px; display: contents; }
+  .pg-mus-mid .pg-mus-progress { grid-column: 1 / -1; grid-row: 2; }
+  .pg-mus-compose, .pg-mus-slots, .pg-mus-play { position: relative; z-index: 3; grid-column: 2; grid-row: 3; align-self: start; justify-self: center; }
+  .pg-mus-stage { padding-top: 64px; }
+  .pg-mus.is-compose .pg-mus-slots { margin-top: 64px; grid-template-columns: repeat(2, minmax(44px, var(--slot))); gap: 6px; }
+  .pg-mus.is-compose .pg-mus-play { margin-top: calc(64px + 4 * var(--slot) + 3 * 6px + 8px); }
+  .pg-mus.is-compose .pg-mus-stage { padding-top: calc(64px + 5 * var(--slot) + 3 * 6px + 16px); justify-content: flex-end; }
+  .pg-mus.is-compose .pg-mus-stage > :not(.pg-mus-pet) { display: none; }
+  .pg-mus.is-compose .pg-mus-pet { margin-bottom: 0; height: auto; width: 100%; min-height: 0; flex: 0 1 auto; max-height: 100%; }
 }
 
 /* 手機橫向：高度不夠，寵物與鼓擺到左欄，木琴在右 */
 @media (max-height: 500px) and (orientation: landscape) {
   .pg-mus { grid-template-columns: minmax(150px, 22vw) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 6px; padding-top: 8px; padding-bottom: 8px; }
-  .pg-mus-cards, .pg-mus-progress { grid-column: 1 / -1; }
+  .pg-mus-cards, .pg-mus-mid { grid-column: 1 / -1; }
   .pg-mus-card { min-height: 56px; padding-block: 2px; }
   .pg-mus-card-art { width: 40px; }
   .pg-mus-progress { min-height: 10px; }
@@ -122,10 +151,14 @@
   .pg-mus-voices { top: 8px; right: max(14px, env(safe-area-inset-right)); flex-direction: row; gap: 6px; }
   .pg-mus-voice { --v: 56px; padding: 7px; }
   .pg-mus-cards.is-many .pg-mus-card { flex-basis: 76px; }
+  .pg-mus-mid { --slot: 56px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .pg-mus-pet.is-big, .pg-mus-key.is-lit .pg-mus-bar { animation: none; }
+  /* 作曲播放中的那格：不跳，只亮框 */
+  .pg-mus-slot { transition: none; }
+  .pg-mus-slot.is-play { transform: none; }
   /* styles.css 在這個模式把所有動畫壓成 0.001 秒，要 !important 音符才看得到 */
   .pg-mus-note { animation: pg-mus-fade 0.8s linear forwards !important; }
 }

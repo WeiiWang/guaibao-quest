@@ -4,6 +4,7 @@
 // v8.5 越玩越多（新玩具，有、沒有兩種狀態都測；次數用 patchSettings({ playCount }) 設定）：
 //   捉迷藏：換你藏（一定找得到、看錯 1 或 2 個、不算回合）、手電筒（變暗、光圈跟手指、眼睛、拖是照點才是找）
 //   音樂會：兩首新歌（四張只有圖的歌卡）、換聲音（木琴、鈴鐺、喵喵）
+// v8.6 小小作曲家：四種尺寸、填格與拿掉、多指、填滿、存檔與重新整理、播放（一格一拍、空格休息、停）、不算自由彈不送禮物、離開與切到背景就停、音效關、減少動態
 // 手指一律用接近真機的 50px 寬（radiusX 25）。
 // 用法：先啟動 dev server（pnpm dev --port 5212 --strictPort），再
 //   BASE_URL=http://localhost:5212 node scripts/e2e-play-w.mjs      （或 pnpm e2e:play-w）
@@ -1304,6 +1305,240 @@ for (const [name, size] of Object.entries({ ...SIZES, phoneLand: { width: 844, h
   check('music 音效關：喵喵和鈴鐺都不發聲', a1.osc === a0.osc && a1.noise === a0.noise, JSON.stringify([a0, a1]))
   check('music 音效關：按鈕照常切換', (await musAttr(page, 'data-voice')) === 'bell')
   await close(app, 'music 換聲音 音效關')
+}
+
+// ---------- v8.6 小小作曲家 ----------
+const COMPOSE = '[data-testid=pg-mus-compose]'
+const PLAY = '[data-testid=pg-mus-play]'
+const slot = (i) => `[data-testid=pg-mus-slot-${i}]`
+const tuneOf = (page) => musAttr(page, 'data-tune')
+const EMPTY_TUNE = '- - - - - - - -'
+
+// 15) 四種尺寸：最擠的情況（四張歌卡、換聲音都在）作曲鍵、8 格、播放鍵都夠大、在畫面內、不疊在別的東西上
+for (const [name, size] of Object.entries({ ...SIZES, phoneLand: { width: 844, height: 390 } })) {
+  const app = await enter('music', { size, age: '4-5', settings: { playCount: { music: 3 } } })
+  const { page } = app
+  const tag2 = `music 作曲 ${name}`
+  await page.waitForSelector(voiceBtn('cat'))
+  await page.waitForTimeout(500)
+  const y0 = (await boxOf(page, key('C5'))).y
+  const cb = await boxOf(page, COMPOSE)
+  check(`${tag2}：作曲鍵夠大、在畫面內`, cb.width >= 56 && cb.height >= 56 && insideViewport(cb, size), `${Math.round(cb.width)}x${Math.round(cb.height)}`)
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  await page.waitForTimeout(200)
+  const slots = []
+  for (let i = 0; i < 8; i++) slots.push(await boxOf(page, slot(i)))
+  const play = await boxOf(page, PLAY)
+  const compose = await boxOf(page, COMPOSE)
+  const mine = [...slots, play, compose]
+  check(`${tag2}：8 格和播放鍵都夠大（≥56）、在畫面內`, mine.every((b) => b.width >= 55.5 && b.height >= 55.5 && insideViewport(b, size)), mine.map((b) => `${Math.round(b.width)}x${Math.round(b.height)}`).join(' '))
+  let ok = true
+  for (let i = 0; i < mine.length; i++) for (let j = i + 1; j < mine.length; j++) if (overlapping(mine[i], mine[j])) ok = false
+  check(`${tag2}：格子、播放鍵、作曲鍵互不重疊`, ok)
+  const drumsAndVoices = [await boxOf(page, '[data-testid=pg-mus-drum-low]'), await boxOf(page, '[data-testid=pg-mus-drum-high]')]
+  for (const v of ['xylo', 'bell', 'cat']) drumsAndVoices.push(await boxOf(page, voiceBtn(v)))
+  // 手機直向作曲時右欄換成格子：鼓和換聲音先收起來（回自由彈再出現）
+  if (name === 'phone') check(`${tag2}：手機直向作曲時鼓和換聲音收起來`, drumsAndVoices.every((b) => b === null))
+  else check(`${tag2}：鼓和換聲音都還在`, drumsAndVoices.every((b) => b !== null))
+  const others = [await boxOf(page, '[data-testid=game-back]'), ...drumsAndVoices.filter(Boolean)]
+  for (const id of ALL_SONGS) others.push(await boxOf(page, songCard(id)))
+  const keys = []
+  for (const n of NOTES) keys.push(await boxOf(page, key(n)))
+  check(`${tag2}：不壓到歌卡、回去鍵、鼓、換聲音、琴鍵`, mine.every((m) => [...others, ...keys].every((o) => !overlapping(m, o))))
+  check(`${tag2}：琴鍵還是夠大、在畫面內`, keys.every((b) => b.width >= 56 && b.height >= 56 && insideViewport(b, size)), keys.map((b) => `${Math.round(b.width)}x${Math.round(b.height)}`).join(' '))
+  const pet = await boxOf(page, '.pg-mus-pet')
+  check(`${tag2}：寵物還看得到`, pet.width >= 70 && pet.height >= 70, `${Math.round(pet.width)}x${Math.round(pet.height)}`)
+  if (name === 'phone') check(`${tag2}：寵物不被格子和播放鍵蓋住`, mine.every((m) => !overlapping(m, pet)))
+  check(`${tag2}：無橫向捲動`, await noHScroll(page))
+  if (name === 'land' || name === 'port') check(`${tag2}：進出作曲版面不跳`, Math.abs((await boxOf(page, key('C5'))).y - y0) < 24, `${y0} → ${(await boxOf(page, key('C5'))).y}`)
+  for (const n of ['C5', 'E5', 'G5', 'C6']) await app.finger([await keyCenter(page, n)])
+  await page.waitForTimeout(250)
+  if (SHOT_DIR) await page.screenshot({ path: join(SHOT_DIR, `music-${name}-compose-${tag}.png`) })
+  await close(app, tag2)
+}
+
+// 16) 作曲：依序填格、多指、點格子拿掉、填滿不再寫、存進 settings；不算自由彈、不送禮物；播放一格一拍、寵物說好聽
+{
+  const app = await enter('music', { age: '4-5', lines: true })
+  const { page, send } = app
+  await page.waitForTimeout(300)
+  for (let i = 0; i < 5; i++) await app.finger([await keyCenter(page, 'D5')])
+  check('music 作曲前：自由彈 5 下', (await musAttr(page, 'data-free')) === '5')
+  const food0 = await foodTotal(page)
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  check('music 作曲：舊存檔是 8 個空格', (await tuneOf(page)) === EMPTY_TUNE)
+  check('music 作曲：空的時候播放鍵不能按', await page.locator(PLAY).isDisabled())
+  check('music 作曲：下一格在第 1 格', (await attr(page, slot(0), 'class')).includes('is-next'))
+  const a0 = await audio(page)
+  for (const n of ['C5', 'E5', 'G5']) await app.finger([await keyCenter(page, n)])
+  check('music 作曲：敲的音依序填進格子', (await tuneOf(page)) === 'C5 E5 G5 - - - - -', await tuneOf(page))
+  check('music 作曲：每敲一下都發聲', (await audio(page)).osc - a0.osc >= 3)
+  check('music 作曲：作曲不算自由彈的下數', (await musAttr(page, 'data-free')) === '5')
+  // 兩指同時：兩格都填（照手指順序）
+  const p1 = await keyCenter(page, 'C6')
+  const p2 = await keyCenter(page, 'A5')
+  await send('touchStart', [{ x: p1.x, y: p1.y, id: 0, radiusX: 25, radiusY: 25, force: 0.5 }, { x: p2.x, y: p2.y, id: 1, radiusX: 25, radiusY: 25, force: 0.5 }])
+  await send('touchEnd', [])
+  await page.waitForTimeout(80)
+  check('music 作曲：兩指同時按，兩格都填、放開不重複', (await tuneOf(page)) === 'C5 E5 G5 C6 A5 - - -', await tuneOf(page))
+  // 點第 2 格拿掉，下一個音填回那裡
+  await page.locator(slot(1)).click()
+  check('music 作曲：點填好的格子會拿掉', (await tuneOf(page)) === 'C5 - G5 C6 A5 - - -', await tuneOf(page))
+  check('music 作曲：下一格移到拿掉的那格', (await attr(page, slot(1), 'class')).includes('is-next'))
+  await app.finger([await keyCenter(page, 'F5')])
+  check('music 作曲：下一個音填回拿掉的那格', (await tuneOf(page)) === 'C5 F5 G5 C6 A5 - - -', await tuneOf(page))
+  await page.locator(slot(6)).click()
+  check('music 作曲：點空格沒事', (await tuneOf(page)) === 'C5 F5 G5 C6 A5 - - -')
+  for (const n of ['B5', 'D5', 'E5']) await app.finger([await keyCenter(page, n)])
+  const full = 'C5 F5 G5 C6 A5 B5 D5 E5'
+  check('music 作曲：8 格填滿', (await tuneOf(page)) === full, await tuneOf(page))
+  const a1 = await audio(page)
+  await app.finger([await keyCenter(page, 'C5')])
+  const perNote = (await audio(page)).osc - a1.osc
+  check('music 作曲：填滿後再敲照樣發聲，但歌不變', (await tuneOf(page)) === full && perNote > 0)
+  // 鼓可以一起敲，不寫進歌、不算自由彈
+  await app.finger([await centerOf(page, '[data-testid=pg-mus-drum-low]')])
+  check('music 作曲：鼓不寫進歌、不算自由彈', (await tuneOf(page)) === full && (await musAttr(page, 'data-free')) === '5')
+  await page.waitForTimeout(150)
+  const st = await settingsOf(page)
+  check('music 作曲：存進 settings.musicComposition', (st.musicComposition ?? []).join(' ') === full, JSON.stringify(st.musicComposition))
+  check('music 作曲：不加玩完的次數', st.playCount === undefined || !st.playCount.music, JSON.stringify(st.playCount))
+  const food1 = await foodTotal(page)
+  check('music 作曲：不送食物、不算今天玩過', JSON.stringify(food1) === JSON.stringify(food0), JSON.stringify([food0, food1]))
+  // 播放：一格一拍，從第 1 格播到最後
+  await clearSaid(page)
+  const a2 = await audio(page)
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="0"]`, { timeout: 1000 })
+  check('music 播放：播放鍵變成停', (await attr(page, PLAY, 'aria-label')) === '停下來')
+  await page.waitForSelector(`${MUS}[data-play-at="4"]`, { timeout: 3000 })
+  check('music 播放：第 5 格跳起來', (await attr(page, slot(4), 'data-play')) === '1')
+  await page.waitForSelector(`${MUS}[data-play-at="-1"]`, { timeout: 5000 })
+  check('music 播放：8 個音都發聲', (await audio(page)).osc - a2.osc === 8 * perNote, `+${(await audio(page)).osc - a2.osc}（一個音 ${perNote}）`)
+  check('music 播放：播完寵物說這首歌好好聽', (await said(page)).includes('play.music.song'), (await said(page)).join())
+  check('music 播放：播放不改歌', (await tuneOf(page)) === full)
+  // 播放中再按一次 = 停
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="1"]`, { timeout: 2000 })
+  await page.locator(PLAY).click()
+  check('music 播放：再按一次就停', (await musAttr(page, 'data-play-at')) === '-1')
+  const a3 = await audio(page)
+  await page.waitForTimeout(900)
+  check('music 播放：停了之後不再響', (await audio(page)).osc === a3.osc)
+  // 播放中敲琴鍵：停下來，那個音填不進去（滿了）但照樣發聲
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="1"]`, { timeout: 2000 })
+  await page.locator(slot(7)).click()
+  check('music 播放中點格子：停下來並拿掉那格', (await musAttr(page, 'data-play-at')) === '-1' && (await tuneOf(page)) === 'C5 F5 G5 C6 A5 B5 D5 -')
+  // 空格是休息：只播到最後一個音
+  await page.locator(slot(1)).click()
+  await clearSaid(page)
+  const a4 = await audio(page)
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="-1"]`, { timeout: 5000 })
+  check('music 播放：空格不發聲（6 個音）', (await audio(page)).osc - a4.osc === 6 * perNote, `+${(await audio(page)).osc - a4.osc}（一個音 ${perNote}）`)
+  // 回自由彈：下數接著算，敲滿 30 下才送禮物
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=free]`)
+  check('music 離開作曲：回到自由彈，下數還是 5', (await musAttr(page, 'data-free')) === '5')
+  check('music 離開作曲：進度列回來了', (await page.locator('[data-testid=pg-mus-progress]').count()) === 1)
+  const c = await keyCenter(page, 'G5')
+  for (let i = 0; i < 24; i++) {
+    await app.finger([c])
+    await page.waitForTimeout(40)
+  }
+  await page.waitForTimeout(1300)
+  check('music 自由彈 29 下：還沒送禮物', (await page.locator('[data-testid=play-gift]').count()) === 0)
+  await app.finger([c])
+  await page.waitForSelector('[data-testid=play-gift]', { timeout: 5000 })
+  check('music 自由彈 30 下：送禮物（作曲沒有影響原本的玩完）', true)
+  await takeGift(page)
+  // 選歌會離開作曲
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  await page.locator(songCard('twinkle')).click()
+  check('music 作曲中選歌：換成魔法演奏', (await musAttr(page, 'data-mode')) === 'twinkle' && (await attr(page, COMPOSE, 'aria-pressed')) === 'false')
+  await close(app, 'music 作曲')
+}
+
+// 17) 重新開 App 歌還在；播放中離開，計時器清乾淨、不再響；切到背景就停
+{
+  const app = await enter('music', { age: '3', settings: { musicComposition: ['E5', 'D5', 'C5', null, 'E5', 'D5', 'C5', null] } })
+  const { page } = app
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  check('music 作曲：讀回存好的歌（含空格）', (await tuneOf(page)) === 'E5 D5 C5 - E5 D5 C5 -', await tuneOf(page))
+  await app.finger([await keyCenter(page, 'G5')])
+  await page.waitForTimeout(150)
+  await page.reload()
+  await page.waitForSelector(MUS)
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  check('music 作曲：重新整理後歌還在', (await tuneOf(page)) === 'E5 D5 C5 G5 E5 D5 C5 -', await tuneOf(page))
+  // 切到背景：停
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="1"]`, { timeout: 2000 })
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  check('music 播放中切到背景：停下來', (await musAttr(page, 'data-play-at')) === '-1')
+  await page.evaluate(() => {
+    delete document.visibilityState
+  })
+  // 播放中離開
+  await toHub(page)
+  await enterFromHub(page, 'music')
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="2"]`, { timeout: 2000 })
+  check('music 播放中有計時器在跑', (await timers(page)) > 0)
+  await leaveToHub(page, 'music')
+  check('music 播放中離開：玩法的計時器全清掉', (await timers(page)) === 0, String(await timers(page)))
+  const a0 = await audio(page)
+  await page.waitForTimeout(1000)
+  check('music 播放中離開：不再響', (await audio(page)).osc === a0.osc)
+  await close(app, 'music 作曲 離開')
+}
+
+// 18) 音效關：播放不出聲，但格子照樣一格一格亮；減少動態：播放中的格子不跳
+{
+  const app = await enter('music', { age: '4-5', settings: { soundOn: false, musicComposition: ['C5', 'D5', 'E5', null, null, null, null, null] }, ctxOpts: { reducedMotion: 'reduce' } })
+  const { page } = app
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  const a0 = await audio(page)
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="1"]`, { timeout: 2000 })
+  check('music 減少動態：播放中的格子不跳（只亮框）', await page.locator(slot(1)).evaluate((el) => getComputedStyle(el).transform === 'none'))
+  await page.waitForSelector(`${MUS}[data-play-at="-1"]`, { timeout: 4000 })
+  check('music 音效關：播放不出聲', (await audio(page)).osc === a0.osc)
+  await close(app, 'music 作曲 音效關')
+}
+
+// 19) 自由彈剛滿 30 下就切去播自己的歌：禮物卡跳出來時歌先停（不會在卡後面一直響、按不到停）
+{
+  const app = await enter('music', { age: '4-5', settings: { musicComposition: ['C5', 'D5', 'E5', 'F5', 'G5', 'A5', 'B5', 'C6'] } })
+  const { page } = app
+  await page.waitForTimeout(300)
+  const c = await keyCenter(page, 'G5')
+  for (let i = 0; i < 30; i++) {
+    await app.finger([c])
+    await page.waitForTimeout(30)
+  }
+  await page.locator(COMPOSE).click()
+  await page.waitForSelector(`${MUS}[data-mode=compose]`)
+  await page.locator(PLAY).click()
+  await page.waitForSelector(`${MUS}[data-play-at="0"]`, { timeout: 1000 })
+  await page.waitForSelector('[data-testid=play-gift]', { timeout: 5000 })
+  check('music 播放中跳禮物卡：歌先停', (await musAttr(page, 'data-play-at')) === '-1')
+  const a0 = await audio(page)
+  await page.waitForTimeout(900)
+  check('music 播放中跳禮物卡：卡後面不再響', (await audio(page)).osc === a0.osc)
+  await close(app, 'music 作曲 禮物')
 }
 
 } // 音樂會結束

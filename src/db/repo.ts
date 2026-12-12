@@ -22,6 +22,7 @@ import { balanceOf, checkPenalty, grantPoints } from '../domain/points'
 import { settlePlayGame, type PlayGameId } from '../domain/playground'
 import { settlePlayCount, type PlayToy } from '../domain/playToys'
 import { harvestPlot, plantSeed, waterPlot, type WaterOutcome } from '../domain/garden'
+import { normTune, type Tune } from '../domain/compose'
 import { canBuy } from '../domain/shop'
 import { clampTaskPoints, instancesToCreate, transition } from '../domain/tasks'
 import type {
@@ -493,6 +494,17 @@ export class Repo {
     if (prev !== undefined && value <= prev) return false
     await this.db.settings.update(SETTINGS_ID, { playBest: { ...s.playBest, [gameId]: value } })
     return prev !== undefined
+  }
+
+  /** v8.6 小小作曲家：讀這個孩子編的歌（舊存檔沒有這欄 = 8 個空格） */
+  async getMusicComposition(): Promise<Tune> {
+    const s = await this.db.settings.get(SETTINGS_ID)
+    return normTune(s?.musicComposition)
+  }
+
+  /** v8.6 小小作曲家：存這首歌。只動這一欄；還沒開始（沒有 settings）就不寫 */
+  async saveMusicComposition(tune: Tune): Promise<void> {
+    await this.db.settings.update(SETTINGS_ID, { musicComposition: normTune(tune) })
   }
 
   /** v8.3 小菜園：種下（種子免費）。田上已經有東西、不是種子就不動，回傳 false */
