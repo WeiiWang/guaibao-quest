@@ -109,14 +109,44 @@ export function addVocabulary(unit: Lesson): Lesson {
   return { ...unit, questions: [...unit.questions, ...extra] }
 }
 
-// 習寫字在前，額外的複習字排在課末，不把認讀字列入練字。
-const original: Record<number, string[]> = {
-  7: ['新□服 衣 ㄧ', '一根縫衣□ 針 ㄓㄣ', '簡□ 單 ㄉㄢ', '大□跟著國王 臣 ㄔㄣˊ', '勇□ 敢 ㄍㄢˇ'],
-  8: ['□鴉 烏 ㄨ', '口□了 渴 ㄎㄜˇ', '□水 喝 ㄏㄜ', '裝水的□子 瓶 ㄆㄧㄥˊ'],
-  9: ['大□有長鼻子 象 ㄒㄧㄤˋ', '一□電影 部 ㄅㄨˋ', '□然成功了 竟 ㄐㄧㄥˋ', '石頭往下□ 沉 ㄔㄣˊ'],
-  10: ['「大」和「小」的意思□反 相 ㄒㄧㄤ', '□天的雪 冬 ㄉㄨㄥ', '寒□ 冷 ㄌㄥˇ'],
-  11: ['香蕉□ 皮 ㄆㄧˊ', '□冷 寒 ㄏㄢˊ', '海□ 洋 ㄧㄤˊ'],
-  12: ['結□ 冰 ㄅㄧㄥ'],
+// 只供練字，和計分題共用的字則直接取自 vocabulary。
+const writingOnly: Record<number, string[]> = {
+  7: [
+    '新□服 衣 ㄧ', '一根縫衣□ 針 ㄓㄣ', '簡□ 單 ㄉㄢ', '大□跟著國王 臣 ㄔㄣˊ', '勇□ 敢 ㄍㄢˇ',
+    '吃太多會變□ 胖 ㄆㄤˋ', '這題很□單 簡 ㄐㄧㄢˇ', '□天要上學 明 ㄇㄧㄥˊ', '□明的孩子 聰 ㄘㄨㄥ',
+    '太陽從□邊升起 東 ㄉㄨㄥ', '太陽從□邊下山 西 ㄒㄧ', '雨一□下 直 ㄓˊ', '你好□ 棒 ㄅㄤˋ',
+    '閉上□睛 眼 ㄧㄢˇ', '你要去□裡？ 哪 ㄋㄚˇ', '左□右想 思 ㄙ',
+  ],
+  8: [
+    '□鴉 烏 ㄨ', '口□了 渴 ㄎㄜˇ', '□水 喝 ㄏㄜ', '裝水的□子 瓶 ㄆㄧㄥˊ',
+    '想出好方□ 法 ㄈㄚˇ', '動□園 物 ㄨˋ', '搬開大□頭 石 ㄕˊ', '這題好□ 難 ㄋㄢˊ',
+    '別□了帶傘 忘 ㄨㄤˋ', '想出去玩，□是下雨了 但 ㄉㄢˋ',
+  ],
+  9: [
+    '大□有長鼻子 象 ㄒㄧㄤˋ', '一□電影 部 ㄅㄨˋ', '□然成功了 竟 ㄐㄧㄥˋ', '石頭往下□ 沉 ㄔㄣˊ',
+    '你今年□歲？ 幾 ㄐㄧˇ', '唱一□歌 首 ㄕㄡˇ', '先洗手，□後吃飯 然 ㄖㄢˊ',
+  ],
+  10: [
+    '「大」和「小」的意思□反 相 ㄒㄧㄤ', '□天的雪 冬 ㄉㄨㄥ', '寒□ 冷 ㄌㄥˇ',
+    '堆□人 雪 ㄒㄩㄝˇ', '他很想睡，□睡不著 卻 ㄑㄩㄝˋ', '春天是一個□節 季 ㄐㄧˋ',
+    '衣服穿□了 反 ㄈㄢˇ', '消防車去救□ 火 ㄏㄨㄛˇ', '□然下雨，我們還是去上學 雖 ㄙㄨㄟ', '□待過新年 期 ㄑㄧˊ',
+  ],
+  11: [
+    '香蕉□ 皮 ㄆㄧˊ', '□冷 寒 ㄏㄢˊ', '小鳥在天上□ 飛 ㄈㄟ', '□方很冷 北 ㄅㄟˇ',
+    '張開□巴 嘴 ㄗㄨㄟˇ', '吃□了 飽 ㄅㄠˇ', '換上新衣□ 服 ㄈㄨˊ', '□起來 站 ㄓㄢˋ',
+    '小鳥張開□膀 翅 ㄔˋ', '肩□ 膀 ㄅㄤˇ', '想□奶奶 念 ㄋㄧㄢˋ',
+  ],
+  12: ['結□ 冰 ㄅㄧㄥ', '小狗餓了，□想吃東西 牠 ㄊㄚ', '我□現一隻小蟲 發 ㄈㄚ'],
+}
+
+// 把提示中含有彼此答案的字隔開。順序只用在練字，進度仍以字為鍵。
+const writingOrder: Record<number, string> = {
+  7: '衣胖針明東臣簡敢西單聰街直棒眼滿哪思',
+  8: '烏渴喝瓶法森物林旅石午行裝難許忘哈但',
+  9: '象部竟沉操粗腿柱幾砍搖沖首牽少沿然紀',
+  10: '相冬冷梨夜臺煙待春貨雪卻季反火雖期飯',
+  11: '皮寒洋具飛者伸北沙嘴飽急服站翅充念膀',
+  12: '冰牠灰涼鼓絡欣發居冒圍咪幸團愉聚鍋妙',
 }
 
 const extras: Record<number, string[]> = {
@@ -134,12 +164,14 @@ function parseWord(entry: string): WritingWord {
 }
 
 export function writingWords(unit: number): WritingWord[] {
-  const words = original[unit].map(parseWord)
+  const words = writingOnly[unit].map(parseWord)
   for (const [char, sound, word, mode] of vocabulary[unit]) {
-    if (mode !== '認讀' && !words.some(w => w.char === char)) {
+    if (mode !== '認讀') {
       const clue = writingClues[char] ?? contexts[char] ?? word.replaceAll(char, '□')
       words.push({ clue, char, sound })
     }
   }
+  const order = writingOrder[unit]
+  words.sort((a, b) => order.indexOf(a.char) - order.indexOf(b.char))
   return [...words, ...(extras[unit] ?? []).map(entry => ({ ...parseWord(entry), review: true }))]
 }

@@ -57,7 +57,7 @@ describe('二上期末野餐', () => {
     curriculum.zh.forEach((unit, i) => {
       const [writing, reading] = scope[i]
       const grid = writingWords(unit.number)
-      expect(grid).toHaveLength([7, 12, 17, 15, 11, 18][i])
+      expect(grid).toHaveLength([18, 18, 20, 22, 20, 20][i])
       expect(new Set(grid.map(w => w.char)).size).toBe(grid.length)
       for (const char of writing + reading) {
         const { q } = lookup(`${unit.id}-${char}`)
@@ -81,7 +81,7 @@ describe('二上期末野餐', () => {
       }
     })
     const all = curriculum.zh.flatMap(u => writingWords(u.number))
-    expect(new Set(all.map(w => w.char)).size).toBe(80)
+    expect(new Set(all.map(w => w.char)).size).toBe(118)
     expect(all.some(w => w.char === '熊')).toBe(false)
     expect(all.filter(w => w.review).map(w => w.char).join('')).toBe('陪重新祝信樂遠暖熱愛')
     expect(all.find(w => w.char === '相')).toMatchObject({ sound: 'ㄒㄧㄤ', clue: '「大」和「小」的意思□反' })
@@ -167,6 +167,19 @@ describe('二上期末野餐', () => {
       expect(q.why).toContain(`${high}在較高的一邊，比較輕`)
       expect(q.answer).toBe(q.prompt.includes('比較輕') ? high : low)
       expect(q.why.split('。').at(-2)).toContain(q.answer)
+    }
+  })
+
+  it('讀鐘先分辨短針所在的兩個數字，再讀長針，跨過 12 後接 1', () => {
+    const clocks = curriculum.math[2].questions.filter(q => q.clock)
+    expect(clocks).toHaveLength(12)
+    for (const q of clocks) {
+      const [h, m] = q.clock!
+      if (m === 0) {
+        expect(q.why).toBe('短針正指著 1，長針指著 12，剛好是整點 1 時（1:00）。')
+      } else {
+        expect(q.why).toBe(`短針過了 ${h}，還沒到 ${h === 12 ? 1 : h + 1}，所以是 ${h} 時。長針從 12 走了 ${m} 小格，是 ${h} 時 ${m} 分。`)
+      }
     }
   })
 

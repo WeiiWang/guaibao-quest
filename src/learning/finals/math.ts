@@ -84,7 +84,7 @@ const clocks: Task[] = times.map(([h, m, wrong1, wrong2]) => ({
   ...pick('看時鐘，現在是幾時幾分？', digital(h, m), wrong1, wrong2,
     m === 0
       ? `短針正指著 ${h}，長針指著 12，剛好是整點 ${h} 時（${digital(h, 0)}）。`
-      : `短針已經過了 ${h}，長針從 12 走了 ${m} 小格，是 ${h} 時 ${m} 分。`),
+      : `短針過了 ${h}，還沒到 ${h % 12 + 1}，所以是 ${h} 時。長針從 12 走了 ${m} 小格，是 ${h} 時 ${m} 分。`),
   clock: [h, m],
 }))
 const timeTasks: Task[] = [
