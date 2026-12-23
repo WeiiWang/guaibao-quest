@@ -37,7 +37,7 @@ function products(factors: number[]): Task[] {
       return pick(
         `${sum} 可以用哪個乘法算出來？`,
         `${a} × ${b}`, `${a} × ${b + 1}`, `${a} × ${b + 2}`,
-        `把 ${a} 加 ${b} 次，所以 ${eq}。`,
+        `有 ${b} 個 ${a} 相加，所以 ${eq}。`,
       )
     }
     switch ((j + i) % 4) {
