@@ -1,4 +1,5 @@
 import { lesson, order, pick } from './question'
+import { addVocabulary } from './vocabulary'
 
 // 二上康軒，依 115 上學期課程計畫的部首、句型、閱讀重點自編。
 export const chinese = [
@@ -86,4 +87,4 @@ export const chinese = [
     order('從「我」開始，排出一句話。', ['我', '戴上', '暖暖的', '手套。'], '暖暖的放在手套前面，說出手套給人的感覺。'),
     order('從「白白的」開始排句子。', ['白白的', '雪花', '從天上', '飄下來。'], '先說雪花的樣子，再說它從哪裡飄下來。'),
   ]),
-]
+].map(addVocabulary)

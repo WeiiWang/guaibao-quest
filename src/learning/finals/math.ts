@@ -178,10 +178,41 @@ const compare: Task[] = [
   },
 ]
 
+// 每組各練一次被乘數、乘數、積。三個數都不同，從名稱找數或從數找名稱。
+function terms(a: number, multipliers: [number, number, number]): Task[] {
+  const names = ['被乘數', '乘數', '積']
+  return multipliers.map((b, i) => {
+    const numbers = [a, b, a * b]
+    const eq = `${a} × ${b} ＝ ${a * b}`
+    const why = `乘號前的 ${a} 是被乘數，乘號後的 ${b} 是乘數，相乘得到的 ${a * b} 是積。`
+    const task = (a + i) % 2
+      ? numeric(`${eq}，${names[i]}是多少？`, numbers[i], why)
+      : pick(`${eq}，算式中的「${numbers[i]}」叫做什麼？`, names[i], names[(i + 1) % 3], names[(i + 2) % 3], why)
+    return { ...task, group: String(a) }
+  })
+}
+
+const conservation = [
+  pick('把一球黏土捏成長條，沒有加，也沒有拿掉。它和原來比起來怎樣？',
+    '一樣重', '變重了', '變輕了', '黏土只改變了形狀，一點也沒變多或變少，所以一樣重。'),
+  pick('一張紙和 3 個迴紋針一樣重。把這張紙摺成紙飛機，和幾個同樣的迴紋針一樣重？',
+    '3 個', '2 個', '4 個', '摺紙時沒有加紙，也沒有剪掉紙，所以還是和 3 個迴紋針一樣重。'),
+  pick('天平兩邊一樣高。把左盤的一塊積木換個方向放，右盤不動。天平會怎樣？',
+    '兩邊一樣高', '左邊比較低', '右邊比較低', '積木換了方向，重量沒變，天平還是平衡的。'),
+  pick('桌上有一條緞帶。怎麼做，桌上的緞帶才會和原來一樣重？',
+    '捲成一圈', '剪掉一半送人', '再放一條上去', '捲起來只是改變形狀。送人會變少，再放一條會變多。'),
+].map(q => ({ ...q, group: 'conservation' }))
+
 export const math = [
   lesson('math', 6, '兩步驟的加減', 'carrot', arithmetic),
-  lesson('math', 7, '2、5、4、8 的乘法', 'peach', [...products([2, 5, 4, 8]), ...mulContext7]),
+  lesson('math', 7, '2、5、4、8 的乘法', 'peach', [
+    ...products([2, 5, 4, 8]), ...mulContext7,
+    ...terms(2, [5, 8, 3]), ...terms(5, [3, 4, 6]), ...terms(4, [7, 2, 9]), ...terms(8, [4, 6, 5]),
+  ]),
   lesson('math', 8, '幾時幾分', 'riceball', timeTasks),
-  lesson('math', 9, '3、6、9、7 的乘法', 'watermelon', [...products([3, 6, 9, 7]), ...mulContext9]),
-  lesson('math', 10, '容量與重量', 'cake', compare),
+  lesson('math', 9, '3、6、9、7 的乘法', 'watermelon', [
+    ...products([3, 6, 9, 7]), ...mulContext9,
+    ...terms(3, [7, 4, 8]), ...terms(6, [9, 5, 2]), ...terms(9, [2, 7, 4]), ...terms(7, [5, 8, 6]),
+  ]),
+  lesson('math', 10, '容量與重量', 'cake', [...compare, ...conservation]),
 ]

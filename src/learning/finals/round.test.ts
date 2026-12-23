@@ -8,6 +8,7 @@ import { saveFinals } from '../../db/finals'
 import { FOOD_IDS } from '../../domain/constants'
 import { Diagram, FinalsTask } from '../../ui/screens/adventure/FinalsTask'
 import { makeRng } from '../rng'
+import { writingWords } from './vocabulary'
 import { curriculum, earned, emptyProgress, lessons, lookup, mistakes, plan, score, settle, type Round } from './round'
 
 describe('二上期末野餐', () => {
@@ -43,7 +44,44 @@ describe('二上期末野餐', () => {
         }
       }
     }
-    expect(ids.size).toBe(208)
+    expect(ids.size).toBe(294)
+  })
+
+  it('逐字考查 51 個習寫字和 7 個認讀字，練字不重複、不混入新增認讀字', () => {
+    const scope = [
+      ['街滿', '慌'], ['森林旅行午裝許哈', ''], ['操粗腿柱砍搖沖牽少沿紀', '曹秤'],
+      ['梨夜臺煙待春貨飯', '灣綻'], ['具者洋伸沙急充', '扁'], ['灰涼鼓絡欣居冒圍咪幸團聚愉鍋妙', '聊'],
+    ]
+    curriculum.zh.forEach((unit, i) => {
+      const [writing, reading] = scope[i]
+      const grid = writingWords(unit.number)
+      expect(grid).toHaveLength([7, 13, 16, 13, 11, 20][i])
+      expect(new Set(grid.map(w => w.char)).size).toBe(grid.length)
+      for (const char of writing + reading) {
+        const { q } = lookup(`${unit.id}-${char}`)
+        expect(q.kind).toBe('pick')
+        const w = grid.find(item => item.char === char)
+        if (reading.includes(char)) expect(w).toBeUndefined()
+        else {
+          expect(w?.clue).toContain('□')
+          expect(w?.clue).not.toContain(char)
+          expect(q.why).toContain(w!.sound)
+        }
+        if (q.answer === char) {
+          expect(q.prompt).toContain(w!.clue)
+          expect(q.prompt).toContain(w!.sound)
+          expect(q.prompt).not.toContain(char)
+        } else {
+          expect(q.prompt).toContain(`「${char}」怎麼讀`)
+          expect(q.answer).toMatch(/^[ㄅ-ㄩ]+[ˊˇˋ]?$/)
+          if (w) expect(q.answer).toBe(w.sound)
+        }
+      }
+    })
+    expect(lookup('zh10-梨').q.why).toContain('雪梨')
+    for (const [id, sound] of [['zh8-行', 'ㄒㄧㄥˊ'], ['zh9-沖', 'ㄔㄨㄥ'], ['zh9-少', 'ㄕㄠˇ'], ['zh10-待', 'ㄉㄞˋ']]) {
+      expect(lookup(id).q.answer).toBe(sound)
+    }
   })
 
   it('乘法答案與連加相同，交換誘答必明定每份數 × 份數，兩步驟自行計算', () => {
@@ -53,7 +91,7 @@ describe('二上期末野餐', () => {
     }
     for (const [unit, table] of [[1, [2, 5, 4, 8]], [3, [3, 6, 9, 7]]] as const) {
       const qs = curriculum.math[unit].questions
-      expect(qs).toHaveLength(40)
+      expect(qs).toHaveLength(52)
       qs.slice(0, 36).forEach((q, i) => {
         const a = table[Math.floor(i / 9)]
         const b = (i % 9) + 1
@@ -67,9 +105,19 @@ describe('二上期末野餐', () => {
         const equalDistractors = q.options.filter(o => o !== q.answer && evalMul(o) === ansVal)
         if (equalDistractors.length > 0) expect(q.prompt).toContain('每份數 × 份數')
       }
-      const contextQs = qs.slice(36)
+      const contextQs = qs.slice(36, 40)
       expect(contextQs.map(q => q.group)).toEqual(table.map(String))
       for (const q of contextQs) expect(q.prompt).toContain('每份數 × 份數')
+      qs.slice(40).forEach((q, i) => {
+        const [, a, b, product] = q.prompt.match(/^([0-9]+) × ([0-9]+) ＝ ([0-9]+)，/)!
+        expect(a).toBe(q.group)
+        expect(Number(product)).toBe(Number(a) * Number(b))
+        expect(new Set([a, b, product]).size).toBe(3)
+        const term = ['被乘數', '乘數', '積'][i % 3]
+        const value = [a, b, product][i % 3]
+        expect(q.prompt).toContain(q.kind === 'number' ? `，${term}是多少` : `「${value}」`)
+        expect(q.answer).toBe(q.kind === 'number' ? value : term)
+      })
     }
     expect(curriculum.math[0].questions.filter(q => q.kind === 'number').map(q => Number(q.answer))).toEqual([
       26+14+8, 63-17-8, 38-12+9, 25+18-15, 72-26+9, 37+28-19, 90-35-27, 19+8+21, 80-34-29, 32*2+6, 41*2-13, 95-28-32,
@@ -85,7 +133,8 @@ describe('二上期末野餐', () => {
     }
     const unit10 = curriculum.math[4].questions
     expect(unit10.filter(q => q.cups).length).toBeGreaterThanOrEqual(5)
-    expect(new Set(unit10.map(q => q.group ?? q.kind))).toEqual(new Set(['scale', 'weight', 'capacity']))
+    expect(new Set(unit10.map(q => q.group ?? q.kind))).toEqual(new Set(['scale', 'weight', 'capacity', 'conservation']))
+    expect(unit10.filter(q => q.group === 'conservation').map(q => q.answer)).toEqual(['一樣重', '3 個', '兩邊一樣高', '捲成一圈'])
   })
 
   it('Diagram 支援撥鐘目標圖與容量水杯圖，且撥鐘作答時不預洩答案鐘', () => {
@@ -119,11 +168,25 @@ describe('二上期末野餐', () => {
       for (const u of curriculum[subject]) {
         expect(mix.ids.filter(id => lookup(id).lesson === u)).toHaveLength(1)
         const ids = exam.ids.filter(id => lookup(id).lesson === u)
-        expect([3, 4]).toContain(ids.length)
+        expect(subject === 'zh' ? [3, 4] : [4]).toContain(ids.length)
         if (u.id === 'math7' || u.id === 'math9') expect(new Set(ids.map(id => lookup(id).q.group)).size).toBe(4)
         expect(new Set(plan(subject, 'lesson', p, u, rng).ids).size).toBe(5)
       }
     }
+  })
+
+  it.each(['zh', 'math'] as const)('%s 每題 5 分，每題都有機會抽進百分挑戰', subject => {
+    const p = emptyProgress()
+    const seen = new Set<string>()
+    for (let seed = 1; seed <= 300; seed++) {
+      const exam = plan(subject, 'exam', p, undefined, makeRng(seed))
+      for (const id of exam.ids) seen.add(id)
+      if (seed <= 21) {
+        exam.answers = exam.ids.map((id, i) => i < seed - 1 ? lookup(id).q.answer : '錯')
+        expect(settle(p, exam).progress.last?.[subject]).toBe((seed - 1) * 5)
+      }
+    }
+    expect(seen).toEqual(new Set(curriculum[subject].flatMap(u => u.questions.map(q => q.id))))
   })
 
   it('考卷可續答，交卷前不計分，分科記錄最高分，錯題答對才移除', () => {

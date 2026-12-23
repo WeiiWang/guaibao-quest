@@ -2,22 +2,16 @@ import { useRef, useState, type PointerEvent } from 'react'
 import { shuffled } from '../../../learning/rng'
 import { playSfx } from '../../../learning/sfx'
 import { chinese } from '../../../learning/finals/chinese'
+import { writingWords, type WritingWord } from '../../../learning/finals/vocabulary'
 import { Art } from '../../components/Art'
 import { useLearningSettings } from '../../learningHooks'
 import { Companion } from './Companion'
 
-// 每課五個語境提示。手寫只供對照，避免把辨識錯誤算入分數。
-const words = [
-  ['新□服 衣 ㄧ', '一根縫衣□ 針 ㄓㄣ', '簡□ 單 ㄉㄢ', '大□跟著國王 臣 ㄔㄣˊ', '勇□ 敢 ㄍㄢˇ'],
-  ['小□吃蜂蜜 熊 ㄒㄩㄥˊ', '口□了 渴 ㄎㄜˇ', '□水 喝 ㄏㄜ', '水□ 瓶 ㄆㄧㄥˊ', '石頭往下□ 沉 ㄔㄣˊ'],
-  ['大□有長鼻子 象 ㄒㄧㄤˋ', '一□電影 部 ㄅㄨˋ', '□伴 陪 ㄆㄟˊ', '□然成功了 竟 ㄐㄧㄥˋ', '很□的石頭 重 ㄓㄨㄥˋ'],
-  ['□年快樂 新 ㄒㄧㄣ', '照□機 相 ㄒㄧㄤˋ', '□福 祝 ㄓㄨˋ', '寫一封□ 信 ㄒㄧㄣˋ', '快□ 樂 ㄌㄜˋ'],
-  ['□方的朋友 遠 ㄩㄢˇ', '黑□ 皮 ㄆㄧˊ', '溫□ 暖 ㄋㄨㄢˇ', '□冷 寒 ㄏㄢˊ', '海□ 洋 ㄧㄤˊ'],
-  ['□天的雪 冬 ㄉㄨㄥ', '寒□ 冷 ㄌㄥˇ', '結□ 冰 ㄅㄧㄥ', '□水很燙 熱 ㄖㄜˋ', '我□冬天 愛 ㄞˋ'],
-]
+// 手寫只供對照，避免把辨識錯誤算入分數。
+const words = chinese.map(unit => writingWords(unit.number))
 
-function WritingGrid({ word, next }: { word: string; next: () => void }) {
-  const [clue, answer, sound] = word.split(' ')
+function WritingGrid({ word, next }: { word: WritingWord; next: () => void }) {
+  const { clue, char, sound } = word
   const canvas = useRef<HTMLCanvasElement>(null)
   const pointer = useRef<number | null>(null)
   const [reveal, setReveal] = useState(false)
@@ -44,12 +38,12 @@ function WritingGrid({ word, next }: { word: string; next: () => void }) {
   }
   return <>
     <h2>{clue}（{sound}）</h2>
-    <span>{reveal ? '看看筆畫和位置，和你寫的一樣嗎？' : '看注音，用手指在格子裡寫國字。'}</span>
+    <span>{reveal ? '看看筆畫和位置，和你寫的一樣嗎？' : clue.includes('□□') ? '兩格填相同的字，寫一次就好。' : '看注音，用手指在格子裡寫國字。'}</span>
     <div className="fq-writing">
       <canvas width="500" height="500" ref={canvas} aria-label="手寫格"
         onPointerDown={e => draw(e, true)} onPointerMove={e => draw(e, false)}
         onLostPointerCapture={e => { if (pointer.current === e.pointerId) pointer.current = null }} />
-      <div>{reveal ? answer : '？'}</div>
+      <div>{reveal ? char : '？'}</div>
     </div>
     <div className="adv-actions">
       <button className="adv-btn" onClick={() => canvas.current?.getContext('2d')?.clearRect(0, 0, 500, 500)}>重寫</button>
@@ -62,14 +56,15 @@ function WritingGrid({ word, next }: { word: string; next: () => void }) {
 export function Writing() {
   const [unit, setUnit] = useState(0)
   const [index, setIndex] = useState(0)
+  const row = words[unit]
   return <section className="fq-paper">
     <nav className="fq-word-nav" aria-label="選擇練字課次">
       {chinese.map((u, i) => <button key={u.id} className={`adv-btn ${unit === i ? 'primary' : ''}`} onClick={() => { setUnit(i); setIndex(0) }}>第 {u.number} 課</button>)}
     </nav>
-    <b>{chinese[unit].title} · {index + 1} / 5</b>
-    <WritingGrid key={words[unit][index]} word={words[unit][index]} next={() => {
-      if (index === 4) setUnit((unit + 1) % words.length)
-      setIndex((index + 1) % 5)
+    <b>{chinese[unit].title} · {index + 1} / {row.length}</b>
+    <WritingGrid key={unit + row[index].char} word={row[index]} next={() => {
+      if (index + 1 === row.length) setUnit((unit + 1) % words.length)
+      setIndex((index + 1) % row.length)
     }} />
   </section>
 }

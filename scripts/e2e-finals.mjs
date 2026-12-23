@@ -69,6 +69,21 @@ try {
   await click('對答案')
   await shot('writing')
   await click('下一字')
+  await click('第 10 課')
+  for (let i = 0; i < 5; i++) {
+    await click('對答案')
+    await click('下一字')
+  }
+  await page.getByText('雪□（ㄌㄧˊ）', { exact: true }).waitFor()
+  await click('對答案')
+  assert.equal(await page.locator('.fq-writing > div').innerText(), '梨')
+  await click('第 7 課')
+  for (const char of '衣針單臣敢街滿') {
+    await click('對答案')
+    assert.equal(await page.locator('.fq-writing > div').innerText(), char)
+    await click('下一字')
+  }
+  await page.getByText('小□吃蜂蜜（ㄒㄩㄥˊ）', { exact: true }).waitFor()
   await checkWidth()
   await click('回選關')
   await by('math').click()
