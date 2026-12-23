@@ -310,7 +310,7 @@ function Main({ childName, childId }: { childName: string; childId: string }) {
         body = <MapScreen onBack={home} go={go} />
         break
       case 'finals':
-        body = <FinalsScreen onBack={() => go('map')} />
+        body = <FinalsScreen onBack={() => go('map')} play={story.startPages} />
         break
       case 'stage':
         body = screen.ceremony ? (

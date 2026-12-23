@@ -2,6 +2,370 @@
 import assert from 'node:assert/strict'
 import { freshApp, launch, openParentTab } from './e2e-lib.mjs'
 const browser = await launch()
+
+// ---------- 野餐旅程（故事開著） ----------
+const FOODS = 5
+/** 開好孩子、打開故事。done：已經拿到食物的課；partial：{ 課: 答對過幾題 }；seen：看過的故事 */
+async function trip(viewport, { done = [], partial = {}, seen, voiceOn = true, ...opts } = {}) {
+  const { ctx, page, errors } = await freshApp(browser, viewport, opts)
+  page.setDefaultTimeout(9000)
+  // 記下唸了什麼：機器語音記原文，預錄音檔記網址（音檔補上前後都量得到）
+  await page.evaluate(() => {
+    window.__said = []
+    // 掛在 prototype：WebKit 會回收 speechSynthesis 物件，直接掛在上面的會不見
+    if (window.speechSynthesis) Object.getPrototypeOf(window.speechSynthesis).speak = u => window.__said.push(u.text)
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.includes('/voice/')) window.__said.push(this.src)
+      return play.call(this)
+    }
+  })
+  await page.evaluate(async ({ done, partial, seen, voiceOn }) => {
+    localStorage.setItem('gq-story-test', '1')
+    const { lessons, emptyProgress } = await import('/src/learning/finals/round.ts')
+    const counts = { ...Object.fromEntries(done.map(id => [id, 5])), ...partial }
+    const solved = lessons.flatMap(u => u.questions.slice(0, counts[u.id] ?? 0).map(q => q.id))
+    const settings = { voiceOn, ...(seen ? { storySeen: seen } : {}), ...(solved.length ? { finals: { ...emptyProgress(), solved } } : {}) }
+    await (await import('/src/db/db.ts')).db.settings.update('main', settings)
+  }, { done, partial, seen, voiceOn })
+  await page.waitForTimeout(100)
+  const by = name => page.getByTestId('finals-' + name)
+  const go = async () => {
+    await page.evaluate(() => (location.hash = 'finals'))
+    await by('trail').waitFor()
+  }
+  const story = key => page.waitForSelector(`[data-testid=story][data-page="${key}"]`)
+  const noStory = () => page.waitForFunction(() => !document.querySelector('[data-testid=story]'))
+  const skip = async () => {
+    await page.getByTestId('story-skip').click()
+    await noStory()
+  }
+  const settings = () => page.evaluate(async () => (await import('/src/db/db.ts')).db.settings.get('main'))
+  const question = async () => {
+    const id = await by('question').getAttribute('data-id')
+    return page.evaluate(async id => (await import('/src/learning/finals/round.ts')).lookup(id).q, id)
+  }
+  /** 填好答案、還沒送出 */
+  const fill = async (right = true) => {
+    const q = await question()
+    const press = name => page.getByRole('button', { name, exact: true }).click()
+    if (q.kind === 'pick' || q.kind === 'scale') {
+      if (right) await press(q.answer)
+      else await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
+    } else if (q.kind === 'order') for (const part of right ? q.parts : [...q.parts].reverse()) await press(part)
+    else if (q.kind === 'number') for (const n of right ? q.answer : '0') await press(n)
+    else {
+      const [h, m] = right ? q.answer.split(':').map(Number) : [0, 0]
+      if (!right) {
+        await press('進 5 分')
+        if (q.answer === '12:05') await press('進 5 分')
+      }
+      for (let i = 0; i < h % 12; i++) await press('進 1 時')
+      for (let i = 0; i < m / 5; i++) await press('進 5 分')
+      if (right && h % 12 === 0 && m === 0) for (const name of ['進 5 分', '退 5 分']) await press(name)
+    }
+    return q
+  }
+  const answer = async right => {
+    const q = await fill(right)
+    await by('submit').click()
+    return q
+  }
+  const basket = async () => (await by('basket').innerText()).replace(/\s/g, '')
+  return { ctx, page, errors, by, go, story, noStory, skip, settings, answer, fill, basket }
+}
+const at = t => t.by('walker').getAttribute('data-at')
+const noWalk = t => t.page.waitForFunction(() => !document.querySelector('[data-testid=finals-walker]').dataset.walking)
+
+/** 開頭 → 進站 → 五題 → 拿到食物 → 收尾 → 走到下一站 */
+async function journey() {
+  const t = await trip({ width: 390, height: 664 })
+  const { page, by } = t
+  const tap = async () => {
+    await page.waitForTimeout(520)
+    await page.mouse.click(195, 200)
+  }
+  await t.go()
+  await t.story('finals.intro.1')
+  await tap()
+  await t.story('finals.intro.2')
+  await tap()
+  await t.noStory()
+  // 手機第一眼：現在這一站、下一站、寵物都在畫面裡；三種直向尺寸和 iPad 都不橫向溢出
+  for (const [width, height] of [[360, 640], [390, 664], [820, 1180], [1024, 768], [1180, 820]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(150)
+    for (const subject of ['math', 'zh']) {
+      await by(subject).click()
+      const m = await page.evaluate(() => {
+        const r = s => document.querySelector(s).getBoundingClientRect()
+        const stops = [r('[data-state=here]'), r('[data-state=next]'), r('[data-testid=finals-walker]')]
+        const signs = [...document.querySelectorAll('.fq-sign')].every(e => e.getBoundingClientRect().right <= e.parentElement.getBoundingClientRect().right + 1)
+        return { wide: document.documentElement.scrollWidth - innerWidth, seen: stops.every(b => b.top >= 0 && b.bottom <= innerHeight && b.left >= 0 && b.right <= innerWidth), signs, missions: ['bonus', 'mix', 'review', 'exam'].map(n => r(`[data-testid=finals-${n}]`)).map(b => [Math.round(b.bottom), b.height]), end: r('[data-testid=finals-picnic]').bottom, view: innerHeight, locked: document.querySelectorAll('.fq-stop:disabled, .fq-stop[aria-disabled=true]').length }
+      })
+      assert.ok(m.wide <= 1 && m.seen && m.signs, `${width} ${subject} ${JSON.stringify(m)}`)
+      assert.equal(m.locked, 0, '每一站都能點')
+      // 四個任務按鈕不用捲就按得到；iPad 橫向連終點都在同一頁
+      assert.ok(m.missions.every(([bottom, h]) => bottom <= m.view && h >= 48), `${width} ${subject} ${JSON.stringify(m)}`)
+      if (width > height) assert.ok(m.end <= m.view, `${width} ${subject} ${JSON.stringify(m)}`)
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 664 })
+  assert.equal(await at(t), 'zh7')
+  assert.equal(await page.locator('.fq-stop').count(), 7)
+  // 終點還沒開：點了只有提示，不會卡住
+  await by('picnic').click()
+  await page.getByText('再拿 11 份食物，就能開野餐會！').waitFor()
+  // 連點同一站，只演一次、只開一回合
+  await by('zh7').dblclick()
+  await t.story('finals.zh7.enter')
+  assert.equal(await page.getByTestId('story').count(), 1)
+  await tap()
+  await t.noStory()
+  await by('question').waitFor()
+  await by('basket').evaluate(el => el.scrollIntoView())
+  for (let i = 1; i <= FOODS; i++) {
+    await t.answer()
+    await by('next').waitFor()
+    const won = i === FOODS
+    const fly = await page.evaluate(() => {
+      const el = document.querySelector('[data-testid=finals-fly]')
+      return { won: el?.dataset.won === 'true', flies: !!el, confetti: document.querySelectorAll('.adv-confetti').length, told: document.querySelectorAll('[data-testid=finals-won]').length }
+    })
+    assert.deepEqual(fly, { flies: true, won, confetti: Number(won), told: Number(won) }, '只有拿到食物才放彩帶')
+    await page.waitForFunction(n => document.querySelector('[data-testid=finals-basket]').innerText.replace(/\s/g, '') === n + '/11', won ? 1 : 0)
+    if (won) await page.evaluate(() => (window.__said = []))
+    // 動畫還在飛就能按下一題
+    await by('next').click({ timeout: 700 })
+    if (!won) assert.equal(await page.evaluate(() => document.querySelectorAll('.fq-track .right').length), i)
+  }
+  await by('closing').getByText('蘋果全都撿好了！果園送我們一顆又大又紅的蘋果。').waitFor()
+  await page.waitForFunction(() => window.__said.some(x => x.startsWith('蘋果全都撿好了') || x.includes('/voice/')))
+  assert.equal(await page.getByRole('button', { name: '回去選關', exact: true }).count(), 0)
+  await by('onward').click()
+  await by('walker').waitFor()
+  assert.equal(await by('walker').getAttribute('data-walking'), 'true')
+  const x1 = (await by('walker').boundingBox()).x
+  await page.waitForTimeout(700)
+  assert.ok((await by('walker').boundingBox()).x > x1 + 5, '寵物真的往前走')
+  await noWalk(t)
+  assert.equal(await at(t), 'zh8')
+  // 看過的站不再演；拿到食物的站再練，不再有收尾
+  await by('zh7').click()
+  await by('question').waitFor()
+  assert.equal(await page.getByTestId('story').count(), 0)
+  await t.answer(false)
+  await by('next').waitFor()
+  assert.equal(await by('fly').count(), 0, '答錯不飛食物')
+  await page.getByRole('button', { name: '回選關', exact: true }).click()
+  await by('walker').waitFor()
+  assert.equal(await by('walker').getAttribute('data-walking'), null, '沒有拿到新的食物就不走')
+  // 綜合、錯題：不演進站故事，答對一樣會飛
+  for (const mode of ['mix', 'review']) {
+    await by(mode).click()
+    await by('question').waitFor()
+    assert.equal(await page.getByTestId('story').count(), 0)
+    await t.answer()
+    await by('fly').waitFor()
+    await page.getByRole('button', { name: '回選關', exact: true }).click()
+    await by('trail').waitFor()
+    assert.equal(await by('fly').count(), 0, '離開就收掉')
+  }
+  const { storySeen } = await t.settings()
+  assert.deepEqual(storySeen, ['finals-intro', 'finals-zh7'])
+  // 走路的時候照樣能點站
+  await by('zh8').click()
+  await t.story('finals.zh8.enter')
+  await t.skip()
+  for (let i = 0; i < FOODS; i++) {
+    await t.answer()
+    await by('next').click()
+  }
+  await by('onward').click()
+  await by('zh9').click({ timeout: 900 })
+  await t.story('finals.zh9.enter')
+  // 演到一半離開期末闖關：故事關掉後停在新的畫面，沒有卡住
+  await page.evaluate(() => (location.hash = 'map'))
+  await page.getByTestId('map').waitFor()
+  if (await page.getByTestId('story').count()) await t.skip()
+  await page.getByTestId('map').waitFor()
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
+/** 挑戰 100 分：作答中，答對和答錯的畫面、動畫、聲音要完全一樣 */
+async function examClues() {
+  // 每一課都只差一題就拿到食物：最容易在作答中露出獎勵的狀態
+  const ids = ['zh7', 'zh8', 'zh9', 'zh10', 'zh11', 'zh12']
+  const t = await trip({ width: 1024, height: 768 }, { partial: Object.fromEntries(ids.map(id => [id, 4])), seen: ['finals-intro'] })
+  const { page, by } = t
+  await t.go()
+  // 先讓一般答對的食物飛到一半，再進考卷，不能把動畫帶進去
+  await by('mix').click()
+  await t.answer()
+  await by('fly').waitFor()
+  await page.getByRole('button', { name: '回選關', exact: true }).click()
+  await page.waitForTimeout(300)
+  const menu = await by('trail').innerText()
+  await by('exam').click()
+  await by('question').waitFor()
+  assert.equal(await page.getByTestId('story').count(), 0)
+  const before = await t.basket()
+  const record = () => page.evaluate(() => {
+    const log = { clues: [], anims: new Set(), poses: new Set(), baskets: new Set(), tracks: new Set(), sfx: structuredClone(window.__gqAudio().played) }
+    window.__clue = log
+    const look = () => {
+      for (const e of document.querySelectorAll('.fq-fly, .fq-feedback, .fq-won, .fq-closing, .adv-confetti, .fq-track .right, .fq-track .retry, .is-won, .toast, [data-testid=finals-next]')) log.clues.push(e.className)
+      for (const e of document.querySelectorAll('.fq .companion')) log.poses.add(e.dataset.pose)
+      const basket = document.querySelector('[data-testid=finals-basket]')
+      log.baskets.add(basket.innerText.replace(/\s/g, ''))
+      for (const a of basket.getAnimations({ subtree: true })) log.anims.add('basket ' + a.playState)
+      log.tracks.add([...document.querySelectorAll('.fq-track i')].filter(i => i.className).map(i => i.className).join())
+    }
+    log.watch = new MutationObserver(look)
+    log.watch.observe(document.body, { subtree: true, childList: true, attributes: true, characterData: true })
+    log.timer = setInterval(look, 16)
+    look()
+  })
+  const report = () => page.evaluate(() => {
+    const log = window.__clue
+    clearInterval(log.timer)
+    log.watch.disconnect()
+    const now = window.__gqAudio().played
+    const sfx = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, v.file + v.synth - (log.sfx[k] ? log.sfx[k].file + log.sfx[k].synth : 0)]).filter(([, n]) => n))
+    return { clues: log.clues, anims: [...log.anims], poses: [...log.poses], baskets: [...log.baskets], tracks: [...log.tracks], sfx }
+  })
+  const results = []
+  for (let i = 0; i < 19; i++) {
+    const right = i % 2 === 0
+    await t.fill(right)
+    const full = i < 6
+    if (full) await record()
+    const id = await by('question').getAttribute('data-id')
+    await by('submit').click()
+    await page.waitForFunction(id => document.querySelector('[data-testid=finals-question]')?.dataset.id !== id, id)
+    if (!full) {
+      assert.equal(await page.locator('.fq-fly, .fq-feedback, .adv-confetti, .fq-track .right, .fq-track .retry').count(), 0)
+      assert.equal(await t.basket(), before)
+      continue
+    }
+    await page.waitForTimeout(1000) // 比食物飛完還久
+    const r = await report()
+    assert.deepEqual(r.clues, [], `第 ${i + 1} 題有對錯線索`)
+    assert.deepEqual(r.anims, [])
+    assert.deepEqual(r.poses, ['think'])
+    assert.deepEqual(r.baskets, [before], '籃子的數字不能變')
+    assert.ok(r.tracks.every(x => /^(sent(,sent)*)?$/.test(x)), r.tracks.join(' | '))
+    results.push(JSON.stringify(r.sfx))
+  }
+  assert.equal(new Set(results).size, 1, '答對和答錯的聲音要一樣 ' + results.join())
+  assert.equal(results[0], '{"tap":1}', '真的有量到聲音，而且只有按鈕聲')
+  // 作答中離開：選關也看不出對錯，寵物不走
+  const { finals } = await t.settings()
+  await page.getByRole('button', { name: '回選關', exact: true }).click()
+  await by('trail').waitFor()
+  assert.equal(await t.basket(), before)
+  assert.equal(await by('trail').innerText(), menu, '答對過幾題、食物幾分之幾都不能先變')
+  assert.equal(await by('walker').getAttribute('data-walking'), null)
+  assert.equal(finals.missed.length, 0)
+  await by('exam').click()
+  await t.answer()
+  await by('result').waitFor()
+  assert.equal(await by('closing').count(), 0, '考卷不放故事收尾')
+  assert.equal(await by('fly').count(), 0)
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
+/** 舊存檔：練到一半、整科完成、11 站都完成 */
+async function oldSaves() {
+  const all = ['zh7', 'zh8', 'zh9', 'zh10', 'zh11', 'zh12', 'math6', 'math7', 'math8', 'math9', 'math10']
+  {
+    const t = await trip({ width: 360, height: 640 }, { done: ['zh7', 'zh9', 'math6', 'math7', 'math8', 'math9', 'math10'] })
+    await t.go()
+    await t.story('finals.intro.1')
+    await t.skip()
+    assert.equal(await at(t), 'zh8')
+    assert.equal(await t.basket(), '7/11')
+    await t.by('math').click()
+    assert.equal(await at(t), 'picnic')
+    await t.page.getByText('數學走完了，換走國語！').waitFor()
+    // 已經拿到食物的站不補演
+    await t.by('math6').click()
+    await t.by('question').waitFor()
+    assert.equal(await t.page.getByTestId('story').count(), 0)
+    assert.deepEqual(t.errors, [])
+    await t.ctx.close()
+  }
+  {
+    // 都完成、沒看過開頭：跳過開頭（記成看過），直接演大結局
+    const t = await trip({ width: 390, height: 664 }, { done: all })
+    await t.go()
+    await t.story('finals.finale.1')
+    await t.skip()
+    assert.deepEqual([...(await t.settings()).storySeen].sort(), ['finals-finale', 'finals-intro'])
+    await t.page.evaluate(() => (location.hash = 'map'))
+    await t.page.getByTestId('map').waitFor()
+    await t.go()
+    await t.page.waitForTimeout(500)
+    assert.equal(await t.page.getByTestId('story').count(), 0, '大結局不自動重播')
+    await t.by('picnic').click()
+    await t.story('finals.finale.1')
+    await t.skip()
+    assert.equal(await t.by('trail').count(), 1)
+    assert.deepEqual(t.errors, [])
+    await t.ctx.close()
+  }
+  {
+    // 差最後一題：拿到第 11 份、走到野餐會，再演大結局
+    const t = await trip({ width: 390, height: 664 }, { done: all.slice(1), partial: { zh7: 4 }, seen: ['finals-intro', 'finals-zh7'] })
+    await t.go()
+    await t.by('zh7').click()
+    let won = false
+    for (let i = 0; i < FOODS; i++) {
+      await t.answer()
+      await t.by('next').waitFor()
+      won ||= (await t.by('won').count()) > 0
+      await t.by('next').click()
+    }
+    assert.ok(won)
+    await t.by('onward').click()
+    await t.by('walker').waitFor()
+    assert.equal(await t.by('walker').getAttribute('data-walking'), 'true')
+    assert.equal(await t.page.getByTestId('story').count(), 0, '先走到，再演')
+    await t.story('finals.finale.1')
+    await t.skip()
+    assert.equal(await at(t), 'picnic')
+    assert.deepEqual(t.errors, [])
+    await t.ctx.close()
+  }
+}
+
+/** 減少動態、關掉語音：不飛、不走，流程照樣走完 */
+async function calmAndQuiet() {
+  const t = await trip({ width: 390, height: 664 }, { partial: { zh7: 4 }, seen: ['finals-intro'], voiceOn: false, ctxOpts: { reducedMotion: 'reduce' } })
+  await t.go()
+  await t.by('zh7').click()
+  await t.story('finals.zh7.enter')
+  await t.skip()
+  for (let i = 0; i < FOODS; i++) {
+    await t.answer()
+    await t.by('next').waitFor()
+    assert.equal(await t.by('fly').count(), 0)
+    await t.by('next').click()
+  }
+  await t.by('closing').waitFor()
+  await t.page.waitForTimeout(300)
+  assert.deepEqual(await t.page.evaluate(() => window.__said), [], '語音關掉就不唸')
+  assert.equal(await t.basket(), '1/11')
+  await t.by('onward').click()
+  await t.by('walker').waitFor()
+  assert.equal(await t.by('walker').getAttribute('data-walking'), null)
+  assert.equal(await at(t), 'zh8')
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 try {
   const { page, errors } = await freshApp(browser, { width: 1024, height: 768 })
   page.setDefaultTimeout(4500)
@@ -150,7 +514,7 @@ try {
   }
   assert.ok(seen.has('setClock'), '單課要實際撥鐘')
   seen.delete('setClock')
-  await click('回去選關')
+  await click('前往下一站')
   await by('zh').click()
   await page.setViewportSize({ width: 1024, height: 768 })
   await by('zh7').click()
@@ -160,7 +524,7 @@ try {
   }
   await by('result').waitFor()
   assert.match(await by('result').innerText(), /蘋果已放進背包/)
-  await click('回去選關')
+  await click('前往下一站')
   assert.match(await by('zh7').innerText(), /答對過 5／20 題/)
   assert.match(await by('zh7').innerText(), /食物已拿到/)
   let wrongId
@@ -228,6 +592,11 @@ try {
     if (process.env.SHOTS) await by('report').screenshot({ path: process.env.SHOTS + '/detail-' + width + '.png' })
   }
   assert.deepEqual(errors, [])
+  await page.context().close()
+  await journey()
+  await examClues()
+  await oldSaves()
+  await calmAndQuiet()
   console.log('期末闖關通過，涵蓋', [...seen].join(', '))
 } finally {
   await browser.close()

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { staticLineList } from '../lines'
 import { finaleSeen, isStoryId, pageCapMs, pageLine, pageReadMs } from '../story'
 import {
-  currentStop, doneLine, enterId, enterPages, FINALE, FINALE_ID, finalePages, INTRO, INTRO_ID, introPages, newlyDone, pagesBeforeRound, STOPS, stopOf, stopsDone,
+  currentStop, doneLine, enterId, enterPages, FINALE, FINALE_ID, finalePages, INTRO, INTRO_ID, introPages, introSkipped, newlyDone, nextStop, pagesBeforeRound, STOPS, stopOf, stopsDone,
 } from './journey'
 import type { Lesson } from './question'
 import { curriculum, emptyProgress, goal, lessons, settle, type FinalsProgress, type Round } from './round'
@@ -57,9 +57,9 @@ describe('野餐旅程的站', () => {
     }
   })
 
-  it('場景圖和道具圖都有檔案（大結局的圖另外產生，缺圖時播放器用底色）', () => {
+  it('場景圖和道具圖都有檔案', () => {
     for (const p of allPages) {
-      if (p.art !== 'scene-finals-picnic') expect(existsSync(art(`${p.art}.jpg`)), p.art).toBe(true)
+      expect(existsSync(art(`${p.art}.jpg`)), p.art).toBe(true)
       if (p.prop) expect(existsSync(art(`${p.prop}.png`)), p.prop).toBe(true)
     }
   })
@@ -96,6 +96,13 @@ describe('寵物走到哪一站', () => {
     expect(currentStop('zh', solved(['zh7', 'zh8', 'zh9', 'zh12', 'math7']))?.id).toBe('zh10')
   })
 
+  it('下一站是再下一個還沒完成的站；沒有了就是野餐會', () => {
+    expect(nextStop('zh', emptyProgress())?.id).toBe('zh8')
+    expect(nextStop('zh', solved(['zh8']))?.id).toBe('zh9')
+    expect(nextStop('zh', solved(['zh7', 'zh8', 'zh9', 'zh10', 'zh11']))).toBeNull()
+    expect(nextStop('zh', solved(every))).toBeNull()
+  })
+
   it('一科全部完成就站在野餐會', () => {
     const p = solved(curriculum.zh.map(u => u.id))
     expect(currentStop('zh', p)).toBeNull()
@@ -126,10 +133,21 @@ describe('寵物走到哪一站', () => {
 })
 
 describe('要不要演', () => {
-  it('開頭：沒看過才演', () => {
-    expect(introPages([])).toBe(INTRO)
-    expect(introPages(['prologue', 'finale'])).toBe(INTRO)
-    expect(introPages([INTRO_ID])).toEqual([])
+  it('開頭：沒看過才演；練到一半的舊存檔也演', () => {
+    const p = emptyProgress()
+    expect(introPages([], p)).toBe(INTRO)
+    expect(introPages(['prologue', 'finale'], p)).toBe(INTRO)
+    expect(introPages([], solved(every.slice(1)))).toBe(INTRO)
+    expect(introPages([INTRO_ID], p)).toEqual([])
+    expect(introSkipped([], solved(every.slice(1)))).toBe(false)
+  })
+
+  it('11 站都完成的舊存檔：跳過開頭並記成看過，直接演大結局', () => {
+    const p = solved(every)
+    expect(introPages([], p)).toEqual([])
+    expect(introSkipped([], p)).toBe(true)
+    expect(finalePages([], p)).toBe(FINALE)
+    expect(introSkipped([INTRO_ID], p)).toBe(false)
   })
 
   it('進站：課程模式、沒看過、還沒拿到食物才演', () => {

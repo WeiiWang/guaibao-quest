@@ -52,8 +52,8 @@ export const INTRO: readonly StoryPage[] = [
   { story: INTRO_ID, group: 'finals.intro', index: 1, art: 'scene-stage-huaguoshan', prop: 'ui-play-basket', pose: 'cheer', look: 'lit', fx: 'petals', glow: '#ff86bd', tint: ['#bae7fb', '#c0dbc7'], focus: 75 },
 ]
 export const FINALE: readonly StoryPage[] = [
-  { story: FINALE_ID, group: 'finals.finale', index: 0, art: 'scene-finals-picnic', pose: 'cheer', look: 'lit', fx: 'confetti', glow: '#ffe27a', tint: NIGHT, focus: 50 },
-  { story: FINALE_ID, group: 'finals.finale', index: 1, art: 'scene-finals-picnic', pose: 'happy', look: 'lit', fx: 'stars', glow: '#ffe27a', tint: NIGHT, focus: 50 },
+  { story: FINALE_ID, group: 'finals.finale', index: 0, art: 'scene-finals-picnic', pose: 'cheer', look: 'lit', fx: 'confetti', glow: '#ffe27a', tint: NIGHT, focus: 48 },
+  { story: FINALE_ID, group: 'finals.finale', index: 1, art: 'scene-finals-picnic', pose: 'happy', look: 'lit', fx: 'stars', glow: '#ffe27a', tint: NIGHT, focus: 48 },
 ]
 const ENTER = new Map(lessons.map((unit): [string, readonly StoryPage[]] => {
   const { art, pose, fx, glow, tint, focus } = stopOf(unit)
@@ -71,17 +71,24 @@ export const stopsDone = (p: FinalsProgress): number => lessons.filter(u => stop
 /** 寵物站的地方：這一科第一個還沒完成的站；null = 都完成了，站在野餐會 */
 export const currentStop = (subject: Subject, p: FinalsProgress): Lesson | null =>
   curriculum[subject].find(u => !stopDone(u, p)) ?? null
+/** 走完現在這一站之後要去的站；null = 下一站就是野餐會（或已經到了） */
+export const nextStop = (subject: Subject, p: FinalsProgress): Lesson | null =>
+  curriculum[subject].filter(u => !stopDone(u, p))[1] ?? null
 /** 這段時間新完成的站，依路的順序（兩站都送蛋糕，看食物分不出是哪一站） */
 export const newlyDone = (before: FinalsProgress, after: FinalsProgress): Lesson[] =>
   lessons.filter(u => !stopDone(u, before) && stopDone(u, after))
 
 // ---------- 要不要演（沒有要演的回空陣列） ----------
 type Seen = readonly string[]
-/** 進期末闖關時：沒看過開頭就演 */
-export const introPages = (seen: Seen): readonly StoryPage[] => (seen.includes(INTRO_ID) ? [] : INTRO)
+const allDone = (p: FinalsProgress): boolean => stopsDone(p) === lessons.length
+/** 進期末闖關時：沒看過開頭就演。11 站都完成的舊存檔跳過（籃子已經滿了，不能再說是空的），見 introSkipped */
+export const introPages = (seen: Seen, p: FinalsProgress): readonly StoryPage[] =>
+  (seen.includes(INTRO_ID) || allDone(p) ? [] : INTRO)
+/** 開頭不用演了，但要記成看過 */
+export const introSkipped = (seen: Seen, p: FinalsProgress): boolean => allDone(p) && !seen.includes(INTRO_ID)
 /** 開始作答前：只有課程模式、沒看過、這一課還沒拿到食物才演 */
 export const pagesBeforeRound = (mode: Mode, unit: Lesson | undefined, seen: Seen, p: FinalsProgress): readonly StoryPage[] =>
   mode === 'lesson' && unit && !seen.includes(enterId(unit)) && !stopDone(unit, p) ? enterPages(unit) : []
 /** 在選關畫面時：11 站都完成、沒看過大結局就演 */
 export const finalePages = (seen: Seen, p: FinalsProgress): readonly StoryPage[] =>
-  stopsDone(p) === lessons.length && !seen.includes(FINALE_ID) ? FINALE : []
+  allDone(p) && !seen.includes(FINALE_ID) ? FINALE : []
