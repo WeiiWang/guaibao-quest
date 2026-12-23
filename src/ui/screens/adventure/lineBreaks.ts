@@ -16,7 +16,7 @@ export function sentences(text: string): string[] {
     const closing = '」』'.includes(c)
     if (closing) depth = Math.max(0, depth - 1)
     // 引文說完整句話，後面另外問一個問題：「我早早出門。」目的是什麼？
-    const quoted = closing && END.includes(text[i - 1]) && /^[^的是這裡中，、。？！][^。？！]*？$/.test(rest)
+    const quoted = closing && END.includes(text[i - 1]) && /^[^的是裡中，、。？！][^。？！]*？$/.test(rest)
     if (depth === 0 && rest && !CLOSE.includes(rest[0]) && (END.includes(c) || quoted)) {
       out.push(line)
       line = ''
@@ -29,8 +29,11 @@ export function sentences(text: string): string[] {
 /** 依逗號分成子句，版面放不下時優先在這裡換行。 */
 export const clauses = (line: string): string[] => line.match(/[^，；]*[，；][」』）]*|[^，；]+$/g) ?? [line]
 
-/** 前面有題目條件、最後才問問題時，回傳 true，最後一句要另外強調。 */
-export const hasAsk = (lines: string[]): boolean => lines.length > 1 && lines.at(-1)!.endsWith('？')
+/** 前面有題目條件時，從第幾句開始是在問問題，要另外強調（包含問句後面的作答指示）。沒有就是 -1。 */
+export function askFrom(lines: string[]): number {
+  const at = lines.findLastIndex(l => l.endsWith('？'))
+  return at > 0 ? at : -1
+}
 
 const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter('zh-Hant', { granularity: 'word' }) : null
 const BOPOMOFO = 'ㄅ-ㄩˊˇˋ˙'
@@ -42,6 +45,10 @@ function glued(a: string, b: string): boolean {
     /[「『（]$/.test(a) ||
     // 算式、數字和單位
     /[＋－×＝:]\s*$/.test(a) || /^[＋－×＝:]/.test(b) || /\d\s*$/.test(a) ||
+    // 「幾個 2」「9 時 40 分」
+    /([幾\d] ?個|\d 時) $/.test(a) && /^\d/.test(b) ||
+    // 小恩、紅繩、二隊、1 大格
+    /(^|\d |每)[小大紅黃綠藍白黑甲乙空一二三]$/.test(a) && b.length === 1 ||
     // 填空格和前後的字、注音
     a.endsWith('□') || b.startsWith('□') && !a.endsWith('的') ||
     new RegExp(`[讀${BOPOMOFO}]$`).test(a) && new RegExp(`^[${BOPOMOFO}]`).test(b) ||
@@ -52,8 +59,9 @@ function glued(a: string, b: string): boolean {
 export function words(text: string): string[] {
   const out: string[] = []
   // 短引號整組不拆，例如「每份數 × 份數」
-  for (const part of text.split(/(「[^「」]{1,10}」)/).filter(Boolean)) {
-    const quote = part.length > 1 && part.startsWith('「') && part.endsWith('」')
+  // 先照逗號切開，不然「75，90」會被斷詞當成同一個數字，害後面的算式從中間斷開
+  for (const part of text.split(/(「[^「」]{1,10}」)/).flatMap(p => p.startsWith('「') ? [p] : clauses(p)).filter(Boolean)) {
+    const quote = /^「[^「」]{1,10}」$/.test(part)
     const tokens = quote || !segmenter ? quote ? [part] : [...part] : Array.from(segmenter.segment(part), s => s.segment)
     for (const t of tokens) {
       const last = out.at(-1)

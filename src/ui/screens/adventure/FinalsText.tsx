@@ -1,4 +1,4 @@
-import { clauses, hasAsk, sentences, words } from './lineBreaks'
+import { askFrom, clauses, sentences, words } from './lineBreaks'
 
 /** 選項和字卡：不拆詞，其他不變。 */
 export function Phrase({ text }: { text: string }) {
@@ -8,9 +8,9 @@ export function Phrase({ text }: { text: string }) {
 /** 題目和解說：一句一行，優先在逗號換行。ask 會強調最後的問句。 */
 export function Reading({ text, ask = false }: { text: string; ask?: boolean }) {
   const lines = sentences(text)
-  const mark = ask && hasAsk(lines)
+  const from = ask ? askFrom(lines) : -1
   return <>{lines.map((line, i) =>
-    <span key={i} className={`fq-line ${mark ? i === lines.length - 1 ? 'is-ask' : 'is-given' : ''}`}>
+    <span key={i} className={`fq-line ${from < 0 ? '' : i < from ? 'is-given' : 'is-ask'}`}>
       {clauses(line).map((c, j) => <span key={j} className="fq-clause"><Phrase text={c} /></span>)}
     </span>)}</>
 }

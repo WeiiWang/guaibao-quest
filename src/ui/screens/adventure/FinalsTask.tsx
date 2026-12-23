@@ -208,7 +208,7 @@ export function FinalsTask({ q, busy, label, submit }: Props) {
             <div>{options.map(part => <button key={part} disabled={sentence.includes(part)} onClick={() => setSentence([...sentence, part])}><Phrase text={part} /></button>)}</div>
           </div>
         ) : (
-          <div className={`fq-options ${options.some(x => x.length > 7) ? 'is-long' : widest < 3.3 ? 'is-short' : ''}`}>
+          <div className={`fq-options ${options.length && options.every(x => /^[^\p{L}\p{N}]$/u.test(x)) ? 'is-short is-marks' : options.some(x => x.length > 7) ? 'is-long' : widest < 3.3 ? 'is-short' : ''}`}>
             {options.map(opt => (
               <button key={opt} aria-pressed={picked === opt} onClick={() => setPicked(opt)}><Phrase text={opt} /></button>
             ))}

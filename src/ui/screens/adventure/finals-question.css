@@ -40,6 +40,8 @@
 .fq-options button { min-height: 54px; font-size: 1.4rem; }
 .fq-options.is-short { flex-direction: row; gap: 8px; }
 .fq-options.is-short button { flex: 1; min-width: 0; min-height: 60px; padding-inline: 4px; font-size: 1.5rem; }
+/* 標點選擇題：符號本身很小，放大才看得清楚 */
+.fq-options.is-marks button { font-size: 2.6rem; line-height: 1; }
 .fq-options.is-long button { padding-inline: 14px; text-align: left; font-size: 1.35rem; font-weight: 500; }
 .fq-options button[aria-pressed="true"] { background: var(--butter-soft); box-shadow: inset 0 0 0 4px var(--butter-deep), 0 4px 0 #d1932f; }
 
@@ -142,6 +144,7 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-work { gap: 18px; }
   .fq-options, .fq-options.is-short { flex-direction: row; gap: 14px; }
   .fq-options button, .fq-options.is-short button { flex: 1; min-height: 88px; font-size: 2rem; }
+  .fq-options.is-marks button { font-size: 3rem; }
   .fq-options.is-long { flex-direction: column; }
   .fq-options.is-long button { flex: none; min-height: 64px; padding-inline: 24px; font-size: 1.6rem; }
   .fq-order button, .fq-order button.fq-order-chip { font-size: 1.5rem; padding-inline: 18px; }
@@ -205,5 +208,14 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
 
 @media (max-width: 620px) and (max-height: 650px) {
   .fq-paper .fq-cup-svg { height: 66px; }
+  .fq-paper.fq-quiz { gap: 8px; }
+  .fq-work { gap: 9px; }
+  .fq-options { gap: 9px; }
+  .fq-options button { min-height: 50px; }
   .fq-paper .fq-writing.is-blank > canvas { --size: min(70vw, 33dvh); }
+}
+
+/* iPad 橫向：四句的應用題也要和確定按鈕同一個畫面，只收留白不縮字 */
+@media (min-width: 621px) and (max-height: 800px) {
+  .fq-paper.fq-quiz { gap: 14px; margin-top: 12px; padding-block: 22px; }
 }
