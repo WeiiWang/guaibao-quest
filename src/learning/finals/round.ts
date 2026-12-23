@@ -81,10 +81,27 @@ function draw(lesson: Lesson, n: number, p: FinalsProgress, active: Set<string>,
   return ids
 }
 
+// 9bdf42a 的草稿沒有逐題日期。只在續考時轉換已填的舊正解，讓計分、訂正與錯題共用同一份答案。
+const legacyAnswers = new Map([
+  ['zh7-12', '騙子說要做新衣。國王穿上看不見的新衣。小孩說出真話。'],
+  ['math6-13', '46－17＋8'],
+  ['math6-15', '39＋11＋15'],
+  ['math6-16', '57－18－12'],
+])
+
+function resumeExam(saved: Round): Round {
+  if (saved.answeredOn !== undefined) return saved
+  const answers = saved.answers.map((answer, i) => {
+    const id = saved.ids[i]
+    return legacyAnswers.get(id) === answer ? lookup(id).q.answer : answer
+  })
+  return { ...saved, answers }
+}
+
 export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: string, unit?: Lesson, rng: Rng = Math.random): Round {
   const saved = p.drafts[subject]
   if (mode === 'exam' && saved && saved.answers.length < examSize && saved.ids.length === examSize &&
-      saved.ids.every(id => byId.get(id)?.lesson.subject === subject)) return saved
+      saved.ids.every(id => byId.get(id)?.lesson.subject === subject)) return resumeExam(saved)
   const active = new Set(reviewState(subject, p, today).active)
   let ids: string[]
   if (mode === 'review') ids = [...active].slice(0, goal)
