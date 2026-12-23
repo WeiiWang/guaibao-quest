@@ -229,7 +229,7 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
           <div className="fq-ask">
             <Companion pose={feedback ? response === step.q.answer ? 'cheer' : 'happy' : 'think'} size="clamp(64px, 11dvh, 106px)" />
             <h2 aria-live="polite">{step.q.prompt}</h2>
-            {!exam && !feedback && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
+            {(!exam || subject === 'math') && !feedback && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
               <Listen text={step.q.prompt} label="唸題" />}
           </div>
           {feedback ? <div className="fq-feedback" role="status">

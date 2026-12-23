@@ -15,9 +15,29 @@ try {
     }
   }
   const seen = new Set()
+  let examSubject
+  let listened = false
   async function answer(wrong = false) {
     const id = await by('question').getAttribute('data-id')
     const q = await page.evaluate(async id => (await import('/src/learning/finals/round.ts')).lookup(id).q, id)
+    if (examSubject) {
+      const listen = page.getByRole('button', { name: '唸題', exact: true })
+      if (examSubject === 'zh' || /[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(q.prompt)) {
+        assert.equal(await listen.count(), 0)
+      } else {
+        await listen.waitFor()
+        if (!listened) {
+          await page.evaluate(async () => (await import('/src/db/db.ts')).db.settings.update('main', { voiceOn: false }))
+          await listen.waitFor({ state: 'detached' })
+          await page.evaluate(async () => (await import('/src/db/db.ts')).db.settings.update('main', { voiceOn: true }))
+          await listen.click()
+          const spoken = await page.evaluate(() => window.__gqVoiceMiss?.at(-1)?.text)
+          assert.equal(spoken, q.prompt.replaceAll('□', '空格').replaceAll('×', '乘以').replaceAll('＋', '加')
+            .replaceAll('－', '減').replaceAll('＝', '等於'))
+          listened = true
+        }
+      }
+    }
     if (!seen.has(q.kind)) {
       seen.add(q.kind)
       await shot(q.kind)
@@ -132,6 +152,7 @@ try {
   assert.match(await by('zh7').innerText(), /食物已拿到/)
   let wrongId
   for (const subject of ['zh', 'math']) {
+    examSubject = subject
     await by(subject).click()
     await by('exam').click()
     const first = await answer(subject === 'zh')
@@ -144,6 +165,7 @@ try {
     assert.match(await by('exam').innerText(), /繼續挑戰/)
     await by('exam').click()
     for (let i = 1; i < 20; i++) await answer()
+    examSubject = undefined
     await by('result').waitFor()
     assert.match(await by('result').innerText(), subject === 'zh' ? /95 分/ : /100 分/)
     await shot(subject + '-result')
@@ -159,6 +181,7 @@ try {
     if (subject === 'zh') assert.match(await by('review').innerText(), /明天再考 1 題/)
   }
   assert.ok(seen.has('setClock'), '考卷要實際撥鐘')
+  assert.ok(listened, '數學考卷實際按過唸題')
   await by('zh').click()
   await page.evaluate(async () => (await import('/src/domain/clock.ts')).shiftClock(86400000))
   await by('review').getByText('還有 1 題').waitFor()
