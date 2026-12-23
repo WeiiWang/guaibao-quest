@@ -2044,6 +2044,136 @@
   "text": "收回囉",
   "voice": "mama|"
  },
+ "finals.finale.1": {
+  "file": "de3367a16f7d4083.m4a",
+  "text": "十一份好吃的都到齊了！小星鋪好野餐墊，大家圍著坐下來。",
+  "voice": "mama|"
+ },
+ "finals.finale.2": {
+  "file": "09c70b2d6018ba20.m4a",
+  "text": "天上的星星好亮。你學會了好多本領，考試加油！",
+  "voice": "mama|"
+ },
+ "finals.intro.1": {
+  "file": "4bb80f44cc072cc5.m4a",
+  "text": "小星想和大家一起野餐，可是籃子還是空空的。",
+  "voice": "mama|"
+ },
+ "finals.intro.2": {
+  "file": "c9d9ab239254c540.m4a",
+  "text": "有十一個地方準備了好吃的。我們一站一站去拿吧！",
+  "voice": "mama|"
+ },
+ "finals.math10.done": {
+  "file": "f96d189e604ce874.m4a",
+  "text": "哪個重、哪個輕，都比好了！超市送我們一個蛋糕。",
+  "voice": "mama|"
+ },
+ "finals.math10.enter": {
+  "file": "e95b9c8ed6af71e5.m4a",
+  "text": "超市新來了一座天平，大家還不會用。我們去幫忙比一比！",
+  "voice": "mama|"
+ },
+ "finals.math6.done": {
+  "file": "1efd2ea9e161b5f5.m4a",
+  "text": "一箱一箱都算對了！菜園送我們一根大大的紅蘿蔔。",
+  "voice": "mama|"
+ },
+ "finals.math6.enter": {
+  "file": "63165a178046d653.m4a",
+  "text": "菜園的紅蘿蔔要裝箱，數量一直算不對。我們去幫忙算！",
+  "voice": "mama|"
+ },
+ "finals.math7.done": {
+  "file": "9565cf028bda9c90.m4a",
+  "text": "每一盤都一樣多，好整齊！水簾洞送我們一顆桃子。",
+  "voice": "mama|"
+ },
+ "finals.math7.enter": {
+  "file": "0c4f3c9de49e8d5e.m4a",
+  "text": "水簾洞要擺桃子，每一盤都要一樣多。我們去幫忙擺！",
+  "voice": "mama|"
+ },
+ "finals.math8.done": {
+  "file": "e814b5495c2cc593.m4a",
+  "text": "大鐘又走了！大家準時吃飯糰，也留了一個給我們。",
+  "voice": "mama|"
+ },
+ "finals.math8.enter": {
+  "file": "bbdbc7d178783b39.m4a",
+  "text": "鐘樓的大鐘停了，大家不知道什麼時候吃飯糰。我們去幫忙看時間！",
+  "voice": "mama|"
+ },
+ "finals.math9.done": {
+  "file": "77d133e42993badb.m4a",
+  "text": "西瓜都分好了！果汁攤送我們一個圓圓的大西瓜。",
+  "voice": "mama|"
+ },
+ "finals.math9.enter": {
+  "file": "deec925995dd66ed.m4a",
+  "text": "果汁攤來了好多西瓜，要一堆一堆分好。我們去幫忙分！",
+  "voice": "mama|"
+ },
+ "finals.zh10.done": {
+  "file": "97cb6d1a0ca3c9dd.m4a",
+  "text": "每一家都收到牛奶了！最後一瓶，送給我們帶去野餐。",
+  "voice": "mama|"
+ },
+ "finals.zh10.enter": {
+  "file": "aedfc2540446a3b2.m4a",
+  "text": "生活小鎮的牛奶還沒送完，好多人在等。我們去幫忙送！",
+  "voice": "mama|"
+ },
+ "finals.zh11.done": {
+  "file": "631fc1dfaa430a9c.m4a",
+  "text": "霧散了，小鹿到家了！小鹿送我們一串甜甜的葡萄。",
+  "voice": "mama|"
+ },
+ "finals.zh11.enter": {
+  "file": "1dfa40b3336a76ba.m4a",
+  "text": "森林裡起霧了，小鹿找不到回家的路。我們去陪陪小鹿！",
+  "voice": "mama|"
+ },
+ "finals.zh12.done": {
+  "file": "a2c2c6b70dee481a.m4a",
+  "text": "音樂會好好聽！大家送我們一個蛋糕，謝謝我們幫忙。",
+  "voice": "mama|"
+ },
+ "finals.zh12.enter": {
+  "file": "314ddd8600dc96b1.m4a",
+  "text": "音樂會快要開始了，可是還沒布置好。我們去幫忙！",
+  "voice": "mama|"
+ },
+ "finals.zh7.done": {
+  "file": "92f604d262c9354e.m4a",
+  "text": "蘋果全都撿好了！果園送我們一顆又大又紅的蘋果。",
+  "voice": "mama|"
+ },
+ "finals.zh7.enter": {
+  "file": "2a79e6887eba0d21.m4a",
+  "text": "果園的蘋果掉了滿地，籃子也翻倒了。我們去幫忙撿！",
+  "voice": "mama|"
+ },
+ "finals.zh8.done": {
+  "file": "e4be80d9987b1246.m4a",
+  "text": "餅乾都裝好了！點心屋送我們一包香香的餅乾。",
+  "voice": "mama|"
+ },
+ "finals.zh8.enter": {
+  "file": "c6b0d4684d5eb020.m4a",
+  "text": "點心屋今天好忙，餅乾都還沒裝進袋子。我們去幫忙！",
+  "voice": "mama|"
+ },
+ "finals.zh9.done": {
+  "file": "9861fc15418146cf.m4a",
+  "text": "香蕉摘到了！大家分著吃，還留了一根給野餐會。",
+  "voice": "mama|"
+ },
+ "finals.zh9.enter": {
+  "file": "84af9a7d93a13161.m4a",
+  "text": "花果山的香蕉熟了，可是長得好高，大家都摘不到。我們去想辦法！",
+  "voice": "mama|"
+ },
  "flip.done": {
   "file": "b0009a1bccd473b9.m4a",
   "text": "全部都找到了！",
