@@ -198,7 +198,7 @@ export function ParentArea({ onExit: onExitRaw }: { onExit: () => void }) {
       {/* key = 孩子：切換孩子時整個分頁內容重新掛載，讀新孩子的資料庫 */}
       <div key={`body-${viewId ?? 'me'}`} className="h7-ptab-body" data-testid="parent-body" data-view-child={viewId ?? undefined}>
       {tab === 'review' && <ReviewTab />}
-      {tab === 'weekly' && <WeeklyTab />}
+      {tab === 'weekly' && <WeeklyTab openLearning={() => setTab('learning')} />}
       {tab === 'points' && <PointsTab />}
       {tab === 'tasks' && (
         <>

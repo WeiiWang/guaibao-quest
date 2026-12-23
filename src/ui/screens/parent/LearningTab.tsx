@@ -6,6 +6,8 @@ import { buildReport } from '../../../learning/report'
 import { SUBJECTS, subjectSkills } from '../../../learning/subject'
 import { MATERIAL_IDS, MATERIAL_NAMES } from '../../../learning/types'
 import { useNow } from '../../hooks'
+import { FinalsReport } from './FinalsReport'
+import { emptyProgress } from '../../../learning/finals/round'
 import './learning.css'
 
 const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六']
@@ -14,8 +16,8 @@ const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六']
 export function LearningTab() {
   const now = useNow()
   const data = useLiveQuery(async () => {
-    const [attempts, states, mats, badges] = await Promise.all([db.attempts.toArray(), repo.getSkillStates(), db.materialLedger.toArray(), repo.listDailyBadges()])
-    return { attempts, states, mats, badges }
+    const [attempts, states, mats, badges, settings] = await Promise.all([db.attempts.toArray(), repo.getSkillStates(), db.materialLedger.toArray(), repo.listDailyBadges(), db.settings.get('main')])
+    return { attempts, states, mats, badges, finals: settings?.finals }
   }, [])
   if (!data) return <p className="empty">載入中…</p>
 
@@ -34,8 +36,9 @@ export function LearningTab() {
 
   return (
     <section className="lt" data-testid="learning-report">
+      <FinalsReport progress={data.finals ?? emptyProgress()} today={localDateStr(now)} />
       <div className="card lt-summary">
-        <h2>最近 7 天</h2>
+        <h2>最近 7 天的冒險練習</h2>
         <div className="lt-big">
           <div>
             <b data-testid="report-sessions">{report.sessions}</b>
@@ -46,7 +49,7 @@ export function LearningTab() {
             <span>作答題數</span>
           </div>
         </div>
-        <p className="lt-text" data-testid="report-summary">{report.summary}</p>
+        <p className="lt-text" data-testid="report-summary">{data.finals && !report.totalAttempts ? '這週還沒有一般冒險紀錄，期末闖關進度請看上方。' : report.summary}</p>
         <p className="lt-note">一個「回合」是孩子玩完（或玩到一半離開）的一站。「無提示答對」= 第一次就答對、沒有看提示。</p>
       </div>
 

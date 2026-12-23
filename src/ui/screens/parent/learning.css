@@ -62,3 +62,19 @@
 /* PM 預覽 */
 .pm-stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 12px; }
 .pm-stage { display: grid; justify-items: center; gap: 4px; padding: 12px 8px; min-height: 120px; }
+
+.lt-finals h3 { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; margin: 18px 0 6px; }
+.lt-finals h3 span { font-size: .96rem; color: #385773; }
+.lt-finals table { width: 100%; border-spacing: 0; font-size: 1rem; font-variant-numeric: tabular-nums; }
+.lt-finals :is(td, th) { text-align: center; padding: 9px 6px; border-bottom: 1px solid #eae1d1; }
+.lt-finals th:first-child { text-align: left; }
+.lt-finals :is(td, th:not(:first-child)) { white-space: nowrap; }
+.lt-finals thead { background: #edf6ff; color: #284965; }
+.lt-finals thead th:first-child { border-radius: 10px 0 0 10px; }
+.lt-finals thead th:last-child { border-radius: 0 10px 10px 0; }
+.lt-finals-link { padding: 10px 13px; font-weight: 750; border: 0; border-radius: 14px; color: #244b69; background: #e2f1ff; margin: 8px 0; min-height: 44px; }
+@media (max-width: 520px) {
+  .lt-finals table { font-size: .9rem; }
+  .lt-finals :is(td, th) { padding: 8px 4px; }
+  .lt-finals th:first-child { overflow-wrap: anywhere; }
+}

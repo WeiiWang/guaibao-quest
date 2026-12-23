@@ -1,6 +1,6 @@
 // pnpm dev --port 5182 --strictPort，再執行 pnpm e2e:finals
 import assert from 'node:assert/strict'
-import { freshApp, launch } from './e2e-lib.mjs'
+import { freshApp, launch, openParentTab } from './e2e-lib.mjs'
 const browser = await launch()
 try {
   const { page, errors } = await freshApp(browser, { width: 1024, height: 768 })
@@ -71,6 +71,7 @@ try {
   assert.ok(!await hasInk())
   await click('對答案')
   await shot('writing')
+  await checkWidth()
   await click('還要練')
   await page.getByText('一根縫衣□（ㄓㄣ）', { exact: true }).waitFor()
   await click('回選關')
@@ -127,6 +128,9 @@ try {
   await by('result').waitFor()
   assert.match(await by('result').innerText(), /蘋果已放進背包/)
   await click('回去選關')
+  assert.match(await by('zh7').innerText(), /答對過 5／15 題/)
+  assert.match(await by('zh7').innerText(), /食物已拿到/)
+  let wrongId
   for (const subject of ['zh', 'math']) {
     await by(subject).click()
     await by('exam').click()
@@ -144,6 +148,7 @@ try {
     assert.match(await by('result').innerText(), subject === 'zh' ? /95 分/ : /100 分/)
     await shot(subject + '-result')
     if (subject === 'zh') {
+      wrongId = first
       await click('重練錯題')
       assert.equal(await answer(), first)
       await by('next').click()
@@ -151,8 +156,41 @@ try {
     }
     await click('回去選關')
     assert.ok(await by('review').isDisabled())
+    if (subject === 'zh') assert.match(await by('review').innerText(), /明天再考 1 題/)
   }
   assert.ok(seen.has('setClock'), '考卷要實際撥鐘')
+  await by('zh').click()
+  await page.evaluate(async () => (await import('/src/domain/clock.ts')).shiftClock(86400000))
+  await by('review').getByText('還有 1 題').waitFor()
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 768]]) {
+    await page.setViewportSize({ width, height })
+    await checkWidth()
+    await shot('progress-' + width)
+  }
+  await by('review').click()
+  assert.equal(await answer(), wrongId)
+  await by('next').click()
+  await click('回去選關')
+  await by('review').getByText('沒有錯題').waitFor()
+  assert.ok(await by('review').isDisabled())
+  await click('回地圖')
+  await click('回首頁')
+  await openParentTab(page, '本週')
+  await click('期末闖關另計，前往學習報告看進度')
+  await by('report').waitFor()
+  assert.match(await by('report').innerText(), /寫對 10／80 字/)
+  assert.equal(await by('report').locator('tbody tr').count(), 11)
+  for (const [subject, score] of [['zh', 95], ['math', 100]]) {
+    const text = await page.getByTestId('report-finals-' + subject).innerText()
+    assert.ok(text.includes('上次 ' + score + ' 分') && text.includes('最高 ' + score + ' 分'))
+  }
+  for (const [width, height] of [[390, 844], [768, 1024], [1024, 768]]) {
+    await page.setViewportSize({ width, height })
+    await checkWidth()
+    assert.ok(await by('report').evaluate(el => el.scrollWidth <= el.clientWidth + 1))
+    await shot('report-' + width)
+    if (process.env.SHOTS) await by('report').screenshot({ path: process.env.SHOTS + '/detail-' + width + '.png' })
+  }
   assert.deepEqual(errors, [])
   console.log('期末闖關通過，涵蓋', [...seen].join(', '))
 } finally {

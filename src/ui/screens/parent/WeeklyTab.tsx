@@ -29,7 +29,7 @@ const md = (date: string) => {
 /** v7.4 I2：家長區「本週」最多顯示幾幅最近的作品 */
 export const WEEKLY_ART_MAX = 6
 
-export function WeeklyTab() {
+export function WeeklyTab({ openLearning }: { openLearning: () => void }) {
   const now = useNow()
   const toast = useToast()
   const [viewArt, setViewArt] = useState<ColoringProgress | null>(null)
@@ -37,7 +37,7 @@ export function WeeklyTab() {
   const data = useLiveQuery(async () => {
     const [attempts, states, settings, pet] = await Promise.all([db.attempts.toArray(), repo.getSkillStates(), db.settings.get('main'), db.pets.get('pet')])
     const arts = (await repo.listGallery()).filter((w) => !!w.png).slice(0, WEEKLY_ART_MAX)
-    return { attempts, states, album: settings?.album ?? [], childName: settings?.childName ?? '', petName: pet?.name ?? speciesName(pet?.species), species: pet?.species, arts }
+    return { attempts, states, hasFinals: !!settings?.finals, album: settings?.album ?? [], childName: settings?.childName ?? '', petName: pet?.name ?? speciesName(pet?.species), species: pet?.species, arts }
   }, [])
   if (!data) return <p className="empty">載入中…</p>
 
@@ -70,7 +70,8 @@ export function WeeklyTab() {
             <span>{data.petName}學會的新招</span>
           </div>
         </div>
-        {report.empty && <p className="lt-text" data-testid="weekly-empty">這一週還沒有練習紀錄。孩子玩幾站冒險之後，這裡就會出現他學會了什麼。</p>}
+        {report.empty && <p className="lt-text" data-testid="weekly-empty">{data.hasFinals ? '這一週還沒有一般冒險紀錄。' : '這一週還沒有練習紀錄。孩子玩幾站冒險之後，這裡就會出現他學會了什麼。'}</p>}
+        <button className="lt-finals-link" onClick={openLearning}>期末闖關另計，前往學習報告看進度</button>
       </div>
 
       <div className="card" data-testid="weekly-artworks">

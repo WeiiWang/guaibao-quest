@@ -31,8 +31,9 @@ export interface FinalsProgress {
   drafts: Partial<Record<Subject, Round>>
 }
 export const emptyProgress = (): FinalsProgress => ({ solved: [], missed: [], best: {}, drafts: {} })
-export const earned = (lesson: Lesson, p: FinalsProgress) =>
-  Math.min(goal, lesson.questions.filter(q => p.solved.includes(q.id)).length)
+export const solvedCount = (lesson: Lesson, p: FinalsProgress) =>
+  lesson.questions.filter(q => p.solved.includes(q.id)).length
+export const earned = (lesson: Lesson, p: FinalsProgress) => Math.min(goal, solvedCount(lesson, p))
 // 到期的複驗題和待訂正題合併。尚未到期的只計入等待數。
 export function reviewState(subject: Subject, p: FinalsProgress, today: string) {
   const active = new Set(p.missed.filter(id => byId.get(id)?.lesson.subject === subject))

@@ -221,3 +221,11 @@
   .fq-practice .fq-word-nav { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .fq-practice .adv-actions .adv-btn { padding-inline: 14px; font-size: 1.1rem; }
 }
+.fq-lessons button > span { min-width: 0; }
+.fq-lessons .fq-coverage { color: #2f526c; font-size: .95rem; }
+.fq-lessons .fq-redo { color: #943e20; font-size: .86rem; }
+.fq-lessons .fq-dots { flex-wrap: wrap; color: #755022; }
+@media (max-width: 620px) {
+  .fq-lessons .fq-coverage { font-size: .86rem; }
+  .fq-lessons small:first-child { padding-right: 30px; }
+}

@@ -4,7 +4,7 @@ import { db } from '../../../db/db'
 import { saveFinals } from '../../../db/finals'
 import { localDateStr } from '../../../domain/date'
 import { SHOP_ITEMS } from '../../../domain/constants'
-import { curriculum, earned, emptyProgress, examSize, goal, lessons, lookup, reviewState, plan, score, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
+import { curriculum, earned, emptyProgress, examSize, goal, lessons, lookup, reviewState, plan, score, solvedCount, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
 import type { Food, Lesson, Subject } from '../../../learning/finals/question'
 import { cancelSpeech, sayText } from '../../../learning/speech'
 import { playSfx } from '../../../learning/sfx'
@@ -73,10 +73,12 @@ function Picnic({ subject, choose, start, progress, bonus, review }: {
             return <button key={u.id} onClick={() => start('lesson', u)} data-testid={`finals-${u.id}`} className={n === goal ? 'is-won' : ''}>
               <Art name={'food-' + u.food} size="clamp(54px, 8.5dvh, 84px)" />
               <span><small>{unitName(u)}</small><b>{u.title}</b>
-                <span className="fq-dots" aria-label={`已答對 ${n} 題`}>
+                <small className="fq-coverage">答對過 {solvedCount(u, progress)}／{u.questions.length} 題</small>
+                <span className="fq-dots" aria-label={`食物進度 ${n}／${goal}`}>
                   {[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= n ? 'lit' : ''} />)}
-                  {count ? `再練 ${count} 題` : n === goal ? '已獲得' : `${n}/5`}
+                  {n === goal ? '食物已拿到' : `食物 ${n}/5`}
                 </span>
+                {count > 0 && <small className="fq-redo">再練 {count} 題</small>}
               </span>
             </button>
           })}
