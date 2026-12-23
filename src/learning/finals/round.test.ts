@@ -124,6 +124,24 @@ describe('二上期末野餐', () => {
     ])
   })
 
+  it('天平解說按圖指出高低與輕重，最後說明題目問的那一邊', () => {
+    const scales = curriculum.math[4].questions.filter(q => q.kind === 'scale')
+    expect(scales).toHaveLength(5)
+    for (const q of scales) {
+      if (q.tilt === 0) {
+        expect(q.answer).toBe('一樣重')
+        expect(q.why).toContain('一樣重')
+        continue
+      }
+      const low = q.tilt < 0 ? q.left : q.right
+      const high = q.tilt < 0 ? q.right : q.left
+      expect(q.why).toContain(`${low}在較低的一邊，比較重`)
+      expect(q.why).toContain(`${high}在較高的一邊，比較輕`)
+      expect(q.answer).toBe(q.prompt.includes('比較輕') ? high : low)
+      expect(q.why.split('。').at(-2)).toContain(q.answer)
+    }
+  })
+
   it('整點鐘解法明確說明整點，容量單元涵蓋圖解與題型分組', () => {
     const exactHour = curriculum.math[2].questions.filter(q => q.clock?.[1] === 0)
     expect(exactHour.length).toBeGreaterThan(0)

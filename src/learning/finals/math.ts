@@ -87,15 +87,17 @@ const timeTasks: Task[] = [
   numeric('時鐘的長針走一整圈，是幾分鐘？', 60, '鐘面有 12 大格，每大格 5 分鐘，合起來是 60 分鐘。'),
   numeric('現在是下午 5 時，2 小時前是下午幾時？', 3, '從 5 時往回數兩個鐘頭，先到 4 時，再到 3 時。'),
   numeric('現在是上午 11 時，再過 2 小時是下午幾時？', 1, '從上午 11 時往後數，先到中午 12 時，再到下午 1 時。'),
-  pick('數字鐘顯示 6:03，怎麼讀？', '6 時 3 分', '6 時 30 分', '3 時 6 分', '右邊的 03 表示 3 分鐘，30 才是 30 分鐘。'),
+  pick('數字鐘顯示 6:03，怎麼讀？', '6 時 3 分', '6 時 30 分', '3 時 6 分', '右邊的 03 表示 3 分，30 才是 30 分。'),
   pick('長針從 12 走到 7，經過幾分鐘？', '35 分鐘', '7 分鐘', '25 分鐘', '每大格 5 分鐘，走了 7 大格，5 × 7 ＝ 35。'),
 ]
 function scale(left: string, right: string, tilt: -1 | 0 | 1, heavy: boolean): Task {
-  const side = tilt === 1 ? right : left
-  const answer = tilt === 0 ? '一樣重' : heavy ? side : tilt === 1 ? left : right
+  const [lower, higher] = tilt === 1 ? [right, left] : [left, right]
+  const answer = tilt === 0 ? '一樣重' : heavy ? lower : higher
+  const heavier = `${lower}在較低的一邊，比較重。`
+  const lighter = `${higher}在較高的一邊，比較輕。`
   return {
     kind: 'scale', left, right, tilt, prompt: `看天平，哪一邊比較${heavy ? '重' : '輕'}？`, answer,
-    why: tilt === 0 ? '天平左右一樣高，表示兩邊一樣重。' : `天平低的一邊比較重，高的一邊比較輕。${side}在較低的一邊。`,
+    why: tilt === 0 ? '天平左右一樣高，表示兩邊一樣重。' : heavy ? lighter + heavier : heavier + lighter,
   }
 }
 const compare: Task[] = [
