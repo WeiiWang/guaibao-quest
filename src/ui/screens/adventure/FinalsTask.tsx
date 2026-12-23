@@ -146,12 +146,13 @@ export function FinalsTask({ q, busy, label, submit }: Props) {
   const [picked, setPicked] = useState('')
   const [sentence, setSentence] = useState<string[]>([])
   // 以 12 小時為一圈，長針跨過 12 時短針也要一起前進或後退。
-  const [time, setTime] = useState(0)
-  const shift = (delta: number) => setTime(t => (t + delta + 720) % 720)
+  const [position, setPosition] = useState<number | null>(null)
+  const time = position ?? 0
+  const shift = (delta: number) => setPosition(t => ((t ?? 0) + delta + 720) % 720)
   const hour = Math.floor(time / 60) || 12
   const minute = time % 60
   const answer = q.kind === 'setClock' ? digital(hour, minute) : q.kind === 'order' ? sentence.join('') : picked
-  const ready = answer && (q.kind !== 'order' || sentence.length === options.length)
+  const ready = (q.kind !== 'setClock' || position !== null) && answer && (q.kind !== 'order' || sentence.length === options.length)
   return (
     <>
       {q.kind !== 'setClock' && <Diagram q={q} />}
@@ -206,6 +207,7 @@ export function FinalsTask({ q, busy, label, submit }: Props) {
           ))}
         </div>
       )}
+      {q.kind === 'setClock' && position === null && <span>先按按鈕撥動指針，再確定答案。</span>}
       <button className="adv-btn primary fq-send" disabled={!ready || busy} onClick={() => submit(answer)} data-testid="finals-submit">{label}</button>
     </>
   )

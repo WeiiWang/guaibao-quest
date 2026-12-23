@@ -104,7 +104,7 @@ export function addVocabulary(unit: Lesson): Lesson {
     const task = mode === '選字'
       ? pick(`「${clue}」的□讀${sound}，該填哪個字？`, char, b, c, why)
       : pick(`「${word}」的「${char}」怎麼讀？`, sound, b, c, why)
-    return { ...task, id: `${unit.id}-${char}`, group: 'vocabulary' }
+    return { ...task, id: `${unit.id}-${char}`, group: mode === '選字' ? 'vocabulary-choice' : 'vocabulary-sound' }
   })
   return { ...unit, questions: [...unit.questions, ...extra] }
 }

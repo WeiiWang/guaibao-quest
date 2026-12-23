@@ -35,10 +35,13 @@ try {
     } else if (q.kind === 'order') {
       for (const part of wrong ? [...q.parts].reverse() : q.parts) await click(part)
     } else if (!wrong) {
+      assert.ok(await by('submit').isDisabled())
+      await page.getByText('先按按鈕撥動指針，再確定答案。').waitFor()
       const [h, m] = q.answer.split(':').map(Number)
       for (let i = 0; i < h % 12; i++) await click('進 1 時')
       for (let i = 0; i < m / 5; i++) await click('進 5 分')
     }
+    assert.ok(await by('submit').isEnabled())
     await by('submit').click()
     await page.waitForFunction(id => document.querySelector('[data-testid=finals-question]')?.dataset.id !== id || document.querySelector('[data-testid=finals-next]'), id)
     return id
@@ -97,6 +100,14 @@ try {
   }
   await page.getByText('五顆都採到了！').waitFor()
   await click('回選關')
+  await by('math8').click()
+  for (let i = 0; i < 5; i++) {
+    await answer()
+    await by('next').click()
+  }
+  assert.ok(seen.has('setClock'), '單課要實際撥鐘')
+  seen.delete('setClock')
+  await click('回去選關')
   await by('zh').click()
   await page.setViewportSize({ width: 1024, height: 768 })
   await by('zh7').click()
@@ -132,6 +143,7 @@ try {
     await click('回去選關')
     assert.ok(await by('review').isDisabled())
   }
+  assert.ok(seen.has('setClock'), '考卷要實際撥鐘')
   assert.deepEqual(errors, [])
   console.log('期末闖關通過，涵蓋', [...seen].join(', '))
 } finally {

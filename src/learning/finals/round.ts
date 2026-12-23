@@ -35,7 +35,12 @@ export function score(round: Round) {
 }
 
 // 每一份試卷涵蓋每一課。課內按題型輪流抽，避免只考同一組乘法或只考讀鐘。
-function draw(lesson: Lesson, n: number, p: FinalsProgress, rng: Rng): string[] {
+function draw(lesson: Lesson, n: number, p: FinalsProgress, rng: Rng, focus = false): string[] {
+  // 單課優先補錯題，綜合與考卷將它們和沒答對過的題目放在同一層。
+  const priority = (q: Question) => {
+    if (p.missed.includes(q.id)) return focus ? 0 : 1
+    return p.solved.includes(q.id) ? 2 : 1
+  }
   const groups = new Map<string, Question[]>()
   for (const q of lesson.questions) {
     const category = q.group ?? (q.clock ? 'clock' : /[ㄅ-ㄩ]/.test(q.answer) ? 'sound' : q.kind)
@@ -44,14 +49,14 @@ function draw(lesson: Lesson, n: number, p: FinalsProgress, rng: Rng): string[] 
     groups.set(category, list)
   }
   const queues = shuffled([...groups.values()], rng).map(qs =>
-    shuffled(qs, rng).sort((a, b) => Number(p.solved.includes(a.id)) - Number(p.solved.includes(b.id))))
+    shuffled(qs, rng).sort((a, b) => priority(a) - priority(b)))
   const ids: string[] = []
   // 優先還沒答對的題目，再輪回舊題。
-  for (const known of [false, true]) {
+  for (const rank of [0, 1, 2]) {
     while (ids.length < n) {
       const before = ids.length
       for (const queue of queues) {
-        if (queue.length && p.solved.includes(queue[0].id) === known) ids.push(queue.shift()!.id)
+        if (queue.length && priority(queue[0]) === rank) ids.push(queue.shift()!.id)
         if (ids.length === n) break
       }
       if (ids.length === before) break
@@ -66,7 +71,7 @@ export function plan(subject: Subject, mode: Mode, p: FinalsProgress, unit?: Les
       saved.ids.every(id => byId.get(id)?.lesson.subject === subject)) return saved
   let ids: string[]
   if (mode === 'review') ids = mistakes(subject, p).slice(0, goal)
-  else if (mode === 'lesson' && unit) ids = draw(unit, goal, p, rng)
+  else if (mode === 'lesson' && unit) ids = draw(unit, goal, p, rng, true)
   else {
     const pool = shuffled(curriculum[subject], rng)
     const size = mode === 'exam' ? examSize : pool.length
