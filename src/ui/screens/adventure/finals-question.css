@@ -118,6 +118,10 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
 @media (max-width: 620px) {
   .screen.fq:has(.fq-quiz, .fq-practice) { padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
   .fq:has(.fq-quiz, .fq-practice) .screen-header { margin-bottom: 8px; }
+  .fq-foot { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
+  /* 作答頁貼在卡片下方的空隙，回饋頁放在固定按鈕上方，都不蓋住要按的按鈕 */
+  body:has(.screen.fq .fq-quiz) .toast { bottom: max(4px, env(safe-area-inset-bottom)); padding: 5px 18px; font-size: 1rem; line-height: 1.4; }
+  body:has(.screen.fq .fq-feedback) .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .fq-paper.fq-quiz { gap: 10px; margin-top: 0; padding: 8px 14px; }
   .fq-quiz:has(.fq-feedback) .fq-status { min-height: 0; }
   /* 選過的字卡已經移到上面的格子，下面不再重複 */
@@ -176,7 +180,7 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
 }
 
 /* iPad 直向：下方空間多，題目、圖和按鈕一起放大 */
-@media (min-width: 621px) and (min-height: 1100px) {
+@media (min-width: 780px) and (min-height: 960px) {
   .fq-paper.fq-quiz { gap: 28px; padding: 36px 40px; }
   .fq-paper.fq-practice { gap: 18px; margin-top: 20px; padding: 32px 24px; }
   .fq-paper .fq-writing.is-blank > canvas { --size: min(68vw, 48dvh); }
