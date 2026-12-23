@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { saveFinals } from '../../../db/finals'
+import { localDateStr } from '../../../domain/date'
 import { SHOP_ITEMS } from '../../../domain/constants'
-import { curriculum, earned, emptyProgress, examSize, goal, lessons, lookup, mistakes, plan, score, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
+import { curriculum, earned, emptyProgress, examSize, goal, lessons, lookup, reviewState, plan, score, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
 import type { Food, Lesson, Subject } from '../../../learning/finals/question'
 import { cancelSpeech, sayText } from '../../../learning/speech'
 import { playSfx } from '../../../learning/sfx'
@@ -11,7 +12,7 @@ import { Art } from '../../components/Art'
 import { ScreenHeader } from '../../components/Header'
 import { Loading } from '../../components/Loading'
 import { useLearningSettings } from '../../learningHooks'
-import { useToast } from '../../hooks'
+import { useNow, useToast } from '../../hooks'
 import { useSpeciesName } from '../../species'
 import { Companion } from './Companion'
 import { Diagram, FinalsTask } from './FinalsTask'
@@ -35,12 +36,13 @@ function Listen({ text, label }: { text: string; label: string }) {
   }}>{label}</button>
 }
 
-function Picnic({ subject, choose, start, progress, bonus }: {
+function Picnic({ subject, choose, start, progress, bonus, review }: {
+  review: ReturnType<typeof reviewState>
   bonus: () => void
   subject: Subject; choose: (s: Subject) => void; start: Start; progress: FinalsProgress
 }) {
   const name = useSpeciesName()
-  const missed = mistakes(subject, progress)
+  const { active: missed, waiting } = review
   const draft = progress.drafts[subject]
   const best = progress.best[subject]
   return <>
@@ -82,7 +84,7 @@ function Picnic({ subject, choose, start, progress, bonus }: {
         <div className="fq-missions">
           <button className="adv-btn" onClick={() => start('mix')} data-testid="finals-mix">綜合練習<small>每關 1 題</small></button>
           <button className="adv-btn" onClick={() => start('review')} disabled={!missed.length} data-testid="finals-review">
-            錯題再戰<small>{missed.length ? `還有 ${missed.length} 題` : '沒有錯題'}</small>
+            錯題再戰<small>{missed.length ? `還有 ${missed.length} 題` : waiting.length ? '今天練完了' : '沒有錯題'}{waiting.length > 0 && <span className="fq-tomorrow">明天再考 {waiting.length} 題</span>}</small>
           </button>
           <button className="adv-btn" onClick={() => start('exam')} data-testid="finals-exam">
             <Art name="ui-crown" size="2.4em" />
@@ -94,7 +96,7 @@ function Picnic({ subject, choose, start, progress, bonus }: {
   </>
 }
 
-function Summary({ round, rewards, start, leave, remaining }: { remaining: number; round: Round; rewards: Food[]; start: Start; leave: () => void }) {
+function Summary({ round, rewards, start, leave, remaining, waiting }: { remaining: number; waiting: number; round: Round; rewards: Food[]; start: Start; leave: () => void }) {
   const n = score(round)
   const exam = round.mode === 'exam'
   const perfect = n === round.ids.length
@@ -111,11 +113,12 @@ function Summary({ round, rewards, start, leave, remaining }: { remaining: numbe
       <Companion pose={perfect ? 'cheer' : 'happy'} size={104} />
       <h2>{exam ? `${n * 5} 分` : `答對 ${n} / ${round.ids.length} 題`}</h2>
       <b>{perfect ? exam ? '全部答對，拿到滿分皇冠！' : more ? '這一回全對！繼續把錯題練完吧。' : '全對！再去下一關吧！' : '把答錯的題目再玩一次吧！'}</b>
+      {waiting > 0 && <span>有 {waiting} 題今天已改對，明天再答對一次就過關！</span>}
       {exam && perfect && <Art name="ui-crown" size={80} />}
       {!!rewards.length && <div className="fq-prizes">{rewards.map((f, i) =>
         <span key={i}><Art name={'food-' + f} size={46} />{foodName(f)}已放進背包</span>)}</div>}
       <div className="adv-actions">
-        {(!perfect || more) && <button className="adv-btn primary" onClick={() => start('review')}>{more ? `繼續練剩下 ${remaining} 題` : '重練錯題'}</button>}
+        {remaining > 0 && (!perfect || more) && <button className="adv-btn primary" onClick={() => start('review')}>{more ? `繼續練剩下 ${remaining} 題` : '重練錯題'}</button>}
         <button className="adv-btn" onClick={() => start(round.mode === 'review' ? 'mix' : round.mode, lookup(round.ids[0]).lesson)}>
           {round.mode === 'review' ? '綜合練習' : exam ? '再挑戰一次' : '再玩一回'}
         </button>
@@ -143,6 +146,7 @@ function Summary({ round, rewards, start, leave, remaining }: { remaining: numbe
 }
 
 export function FinalsScreen({ onBack }: { onBack: () => void }) {
+  const today = localDateStr(useNow())
   const progress = useLiveQuery(async () => (await db.settings.get('main'))?.finals ?? emptyProgress(), [])
   const [subject, choose] = useState<Subject>('zh')
   const [bonus, setBonus] = useState(false)
@@ -161,11 +165,12 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
     return cancelSpeech
   }, [index, feedback, round?.mode, bonus])
   if (!progress) return <Loading />
+  const review = reviewState(subject, progress, today)
   const start: Start = (mode, unit) => {
-    const next = plan(subject, mode, progress, unit)
+    const next = plan(subject, mode, progress, today, unit)
     if (!next.ids.length) return
     if (mode === 'review' && round) {
-      const wrong = round.ids.filter((id, i) => lookup(id).q.answer !== round.answers[i])
+      const wrong = round.ids.filter((id, i) => review.active.includes(id) && lookup(id).q.answer !== round.answers[i])
       next.ids = [...new Set([...wrong, ...next.ids])].slice(0, goal)
     }
     setRound(next)
@@ -187,7 +192,7 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
     try {
       const result = await saveFinals(next)
       setRewards(old => [...old, ...result.rewards])
-      setRound(next)
+      setRound(exam ? result.progress.drafts[subject] ?? next : next)
       setFeedback(!exam)
       if (exam) playSfx(next.answers.length === examSize ? 'reward' : 'tap', soundOn)
       else playSfx(answer === lookup(round.ids[index]).q.answer ? 'correct' : 'wrong', soundOn)
@@ -209,8 +214,8 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
       <ScreenHeader title={title} onBack={round || bonus ? leave : onBack} backLabel={round || bonus ? '回選關' : '回地圖'}
         right={<strong className="fq-counter"><Art name="ui-play-basket" size={38} />{total} / {lessons.length}</strong>} />
       {bonus ? subject === 'zh' ? <Writing /> : <MatchGame /> :
-        !round ? <Picnic bonus={() => setBonus(true)} subject={subject} choose={choose} progress={progress} start={start} /> :
-        finished ? <Summary remaining={mistakes(subject, progress).length} round={round} start={start} leave={leave} rewards={rewards} /> :
+        !round ? <Picnic review={review} bonus={() => setBonus(true)} subject={subject} choose={choose} progress={progress} start={start} /> :
+        finished ? <Summary waiting={review.waiting.length} remaining={review.active.length} round={round} start={start} leave={leave} rewards={rewards} /> :
         step && <section className="fq-paper" data-testid="finals-question" data-id={step.q.id}>
           <div className="fq-status">
             <span>{subjects[subject]} · {unitName(step.lesson)} {!exam && step.lesson.title}</span>
@@ -230,6 +235,7 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
             <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `你答了「${response}」，再看看正解。`}</strong>
             <b>{step.q.answer}</b>
             <span>{step.q.why}</span>
+            {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
             <Listen text={step.q.why} label="唸解法" />
             <button className="adv-btn primary fq-send" data-testid="finals-next" onClick={() => {
               setFeedback(false)

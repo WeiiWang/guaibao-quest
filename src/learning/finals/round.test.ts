@@ -9,7 +9,9 @@ import { FOOD_IDS } from '../../domain/constants'
 import { Diagram, FinalsTask } from '../../ui/screens/adventure/FinalsTask'
 import { makeRng } from '../rng'
 import { writingWords } from './vocabulary'
-import { curriculum, earned, emptyProgress, lessons, lookup, mistakes, plan, score, settle, type Round } from './round'
+import { curriculum, earned, emptyProgress, lessons, lookup, reviewState, plan, score, settle, type Round } from './round'
+
+const today = '2027-01-02'
 
 describe('二上期末野餐', () => {
   it('涵蓋 11 關，題號唯一，選項、重組、輸入及撥鐘都能作答', () => {
@@ -206,15 +208,15 @@ describe('二上期末野餐', () => {
     const p = emptyProgress()
     for (let seed = 1; seed <= 50; seed++) {
       const rng = makeRng(seed)
-      const exam = plan(subject, 'exam', p, undefined, rng)
+      const exam = plan(subject, 'exam', p, today, undefined, rng)
       expect(new Set(exam.ids).size).toBe(20)
-      const mix = plan(subject, 'mix', p, undefined, rng)
+      const mix = plan(subject, 'mix', p, today, undefined, rng)
       for (const u of curriculum[subject]) {
         expect(mix.ids.filter(id => lookup(id).lesson === u)).toHaveLength(1)
         const ids = exam.ids.filter(id => lookup(id).lesson === u)
         expect(subject === 'zh' ? [3, 4] : [4]).toContain(ids.length)
         if (u.id === 'math7' || u.id === 'math9') expect(new Set(ids.map(id => lookup(id).q.group)).size).toBe(4)
-        expect(new Set(plan(subject, 'lesson', p, u, rng).ids).size).toBe(5)
+        expect(new Set(plan(subject, 'lesson', p, today, u, rng).ids).size).toBe(5)
       }
     }
   })
@@ -223,11 +225,11 @@ describe('二上期末野餐', () => {
     const p = emptyProgress()
     const seen = new Set<string>()
     for (let seed = 1; seed <= 300; seed++) {
-      const exam = plan(subject, 'exam', p, undefined, makeRng(seed))
+      const exam = plan(subject, 'exam', p, today, undefined, makeRng(seed))
       for (const id of exam.ids) seen.add(id)
       if (seed <= 21) {
         exam.answers = exam.ids.map((id, i) => i < seed - 1 ? lookup(id).q.answer : '錯')
-        expect(settle(p, exam).progress.last?.[subject]).toBe((seed - 1) * 5)
+        expect(settle(p, exam, today).progress.last?.[subject]).toBe((seed - 1) * 5)
       }
     }
     expect(seen).toEqual(new Set(curriculum[subject].flatMap(u => u.questions.map(q => q.id))))
@@ -235,26 +237,26 @@ describe('二上期末野餐', () => {
 
   it('考卷可續答，交卷前不計分，分科記錄最高分，錯題答對才移除', () => {
     const p = emptyProgress()
-    const round = plan('zh', 'exam', p)
+    const round = plan('zh', 'exam', p, today)
     round.answers = ['錯']
-    const draft = settle(p, round).progress
+    const draft = settle(p, round, today).progress
     expect(draft.solved).toEqual([])
     expect(draft.missed).toEqual([])
     expect(draft.best).toEqual({})
-    const next = plan('zh', 'exam', draft)
-    expect(next).toEqual(round)
+    const next = plan('zh', 'exam', draft, today)
+    expect(next).toEqual({ ...round, answeredOn: [today] })
     const done = { ...next, answers: ['錯', ...next.ids.slice(1).map(id => lookup(id).q.answer)] }
     expect(score(done)).toBe(19)
-    const result = settle(draft, done).progress
+    const result = settle(draft, done, today).progress
     expect(result.drafts).toEqual({})
     expect(result.best).toEqual({ zh: 95 })
-    expect(mistakes('math', result)).toEqual([])
-    const review = plan('zh', 'review', result)
+    expect(reviewState('math', result, today).active).toEqual([])
+    const review = plan('zh', 'review', result, today)
     expect(review.ids).toEqual([round.ids[0]])
     review.answers = [lookup(review.ids[0]).q.answer]
-    const fixed = settle(result, review).progress
+    const fixed = settle(result, review, today).progress
     expect(fixed.missed).toEqual([])
-    expect(settle(fixed, { ...done, answers: done.ids.map(() => '錯') }).progress.best.zh).toBe(95)
+    expect(settle(fixed, { ...done, answers: done.ids.map(() => '錯') }, today).progress.best.zh).toBe(95)
   })
 
   it('每關累積五道不同正解只送一份食物，即使同時存檔', async () => {
@@ -262,7 +264,7 @@ describe('二上期末野餐', () => {
     const repo = new Repo(d)
     await repo.onboard({ pin: '1234', childName: '小明', petName: '' })
     const unit = curriculum.zh[0]
-    const round: Round = plan('zh', 'lesson', emptyProgress(), unit)
+    const round: Round = plan('zh', 'lesson', emptyProgress(), today, unit)
     for (const id of round.ids.slice(0, 4)) {
       round.answers.push(lookup(id).q.answer)
       expect((await saveFinals(round, d)).rewards).toEqual([])

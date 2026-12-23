@@ -2,18 +2,20 @@ import { describe, expect, it } from 'vitest'
 import { makeRng } from '../rng'
 import { curriculum, emptyProgress, lookup, plan } from './round'
 
+const today = '2027-01-02'
+
 describe('期末抽題與誘答', () => {
   it('曾經答對又答錯的題目，單課先抽，綜合與考卷仍能抽到', () => {
     const unit = curriculum.zh[0]
     const ids = unit.questions.slice(0, 5).map(q => q.id)
     const p = { ...emptyProgress(), solved: ids, missed: ids }
     for (let seed = 1; seed <= 100; seed++) {
-      expect(new Set(plan('zh', 'lesson', p, unit, makeRng(seed)).ids)).toEqual(new Set(ids))
+      expect(new Set(plan('zh', 'lesson', p, today, unit, makeRng(seed)).ids)).toEqual(new Set(ids))
     }
     for (const mode of ['mix', 'exam'] as const) {
       const seen = new Set<string>()
       for (let seed = 1; seed <= 300; seed++) {
-        for (const id of plan('zh', mode, p, undefined, makeRng(seed)).ids) seen.add(id)
+        for (const id of plan('zh', mode, p, today, undefined, makeRng(seed)).ids) seen.add(id)
       }
       for (const id of ids) expect(seen.has(id)).toBe(true)
     }
@@ -23,7 +25,7 @@ describe('期末抽題與誘答', () => {
     let total = 0
     const p = emptyProgress()
     for (let seed = 1; seed <= 500; seed++) {
-      const { ids } = plan('zh', 'exam', p, undefined, makeRng(seed))
+      const { ids } = plan('zh', 'exam', p, today, undefined, makeRng(seed))
       const others = new Set<string>()
       for (const id of ids) {
         const { q, lesson } = lookup(id)

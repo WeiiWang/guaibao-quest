@@ -16,10 +16,14 @@ export interface Round {
   mode: Mode
   ids: string[]
   answers: string[]
+  /** 考卷中每個答案的本地作答日，舊草稿可省略。 */
+  answeredOn?: string[]
 }
 export interface FinalsProgress {
   solved: string[]
   missed: string[]
+  /** 錯題第一次改對的本地日期，日期過後才可複驗。 */
+  correctedOn?: Record<string, string>
   best: Partial<Record<Subject, number>>
   last?: Partial<Record<Subject, number>>
   drafts: Partial<Record<Subject, Round>>
@@ -27,18 +31,27 @@ export interface FinalsProgress {
 export const emptyProgress = (): FinalsProgress => ({ solved: [], missed: [], best: {}, drafts: {} })
 export const earned = (lesson: Lesson, p: FinalsProgress) =>
   Math.min(goal, lesson.questions.filter(q => p.solved.includes(q.id)).length)
-export const mistakes = (subject: Subject, p: FinalsProgress) =>
-  p.missed.filter(id => byId.get(id)?.lesson.subject === subject)
+// 到期的複驗題和待訂正題合併。尚未到期的只計入等待數。
+export function reviewState(subject: Subject, p: FinalsProgress, today: string) {
+  const active = new Set(p.missed.filter(id => byId.get(id)?.lesson.subject === subject))
+  const waiting: string[] = []
+  for (const [id, date] of Object.entries(p.correctedOn ?? {})) {
+    if (byId.get(id)?.lesson.subject !== subject || active.has(id)) continue
+    if (date < today) active.add(id)
+    else waiting.push(id)
+  }
+  return { active: [...active], waiting }
+}
 
 export function score(round: Round) {
   return round.answers.filter((a, i) => lookup(round.ids[i]).q.answer === a).length
 }
 
 // 每一份試卷涵蓋每一課。課內按題型輪流抽，避免只考同一組乘法或只考讀鐘。
-function draw(lesson: Lesson, n: number, p: FinalsProgress, rng: Rng, focus = false): string[] {
+function draw(lesson: Lesson, n: number, p: FinalsProgress, active: Set<string>, rng: Rng, focus = false): string[] {
   // 單課優先補錯題，綜合與考卷將它們和沒答對過的題目放在同一層。
   const priority = (q: Question) => {
-    if (p.missed.includes(q.id)) return focus ? 0 : 1
+    if (active.has(q.id)) return focus ? 0 : 1
     return p.solved.includes(q.id) ? 2 : 1
   }
   const groups = new Map<string, Question[]>()
@@ -65,30 +78,40 @@ function draw(lesson: Lesson, n: number, p: FinalsProgress, rng: Rng, focus = fa
   return ids
 }
 
-export function plan(subject: Subject, mode: Mode, p: FinalsProgress, unit?: Lesson, rng: Rng = Math.random): Round {
+export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: string, unit?: Lesson, rng: Rng = Math.random): Round {
   const saved = p.drafts[subject]
   if (mode === 'exam' && saved && saved.answers.length < examSize && saved.ids.length === examSize &&
       saved.ids.every(id => byId.get(id)?.lesson.subject === subject)) return saved
+  const active = new Set(reviewState(subject, p, today).active)
   let ids: string[]
-  if (mode === 'review') ids = mistakes(subject, p).slice(0, goal)
-  else if (mode === 'lesson' && unit) ids = draw(unit, goal, p, rng, true)
+  if (mode === 'review') ids = [...active].slice(0, goal)
+  else if (mode === 'lesson' && unit) ids = draw(unit, goal, p, active, rng, true)
   else {
     const pool = shuffled(curriculum[subject], rng)
     const size = mode === 'exam' ? examSize : pool.length
-    ids = pool.flatMap((u, i) => draw(u, Math.floor(size / pool.length) + Number(i < size % pool.length), p, rng))
+    ids = pool.flatMap((u, i) => draw(u, Math.floor(size / pool.length) + Number(i < size % pool.length), p, active, rng))
   }
   return { subject, mode, ids: shuffled(ids, rng), answers: [] }
 }
 
-export function settle(p: FinalsProgress, round: Round): { progress: FinalsProgress; rewards: Food[] } {
+export function settle(p: FinalsProgress, round: Round, today: string): { progress: FinalsProgress; rewards: Food[] } {
   const { mode, subject, ids, answers } = round
   const progress = { ...p, drafts: { ...p.drafts } }
   const rewards: Food[] = []
   let start = answers.length - 1
+  const dates: string[] = []
   if (mode === 'exam') {
+    const saved = p.drafts[subject]
+    const samePaper = saved?.ids.every((id, i) => id === ids[i])
+    for (let i = 0; i < answers.length; i++) {
+      // 舊版無日期的草稿不能當成隔天重新作答。
+      const prior = samePaper && saved && i < saved.answers.length
+        ? saved.answeredOn?.[i] ?? p.correctedOn?.[ids[i]] : undefined
+      dates.push(round.answeredOn?.[i] ?? prior ?? today)
+    }
     // 交卷前只存草稿，不透露對錯，也不改變錯題或發獎勵。
     if (answers.length < examSize) {
-      progress.drafts[subject] = round
+      progress.drafts[subject] = { ...round, answeredOn: dates }
       return { progress, rewards }
     }
     delete progress.drafts[subject]
@@ -99,16 +122,21 @@ export function settle(p: FinalsProgress, round: Round): { progress: FinalsProgr
   }
   const solved = new Set(p.solved)
   const missed = new Set(p.missed)
+  const corrected = { ...p.correctedOn }
   for (let i = start; i < answers.length; i++) {
     const id = ids[i]
     if (lookup(id).q.answer === answers[i]) {
       solved.add(id)
-      missed.delete(id)
+      const day = dates[i] ?? today
+      if (missed.delete(id)) corrected[id] = day
+      else if (corrected[id] && corrected[id] < day) delete corrected[id]
     } else {
+      delete corrected[id]
       missed.delete(id)
       missed.add(id)
     }
   }
+  progress.correctedOn = corrected
   progress.solved = [...solved]
   progress.missed = [...missed]
   for (const u of curriculum[subject]) {
