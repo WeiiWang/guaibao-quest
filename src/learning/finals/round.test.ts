@@ -46,7 +46,7 @@ describe('二上期末野餐', () => {
         }
       }
     }
-    expect(ids.size).toBe(294)
+    expect(ids.size).toBe(310)
   })
 
   it('逐字考查 51 個習寫字和 7 個認讀字，練字不重複、不混入新增認讀字', () => {
@@ -126,7 +126,7 @@ describe('二上期末野餐', () => {
         expect(q.answer).toBe(q.kind === 'number' ? value : term)
       })
     }
-    expect(curriculum.math[0].questions.filter(q => q.kind === 'number').map(q => Number(q.answer))).toEqual([
+    expect(curriculum.math[0].questions.slice(0, 16).filter(q => q.kind === 'number').map(q => Number(q.answer))).toEqual([
       26+14+8, 63-17-8, 38-12+9, 25+18-15, 72-26+9, 37+28-19, 90-35-27, 19+8+21, 80-34-29, 32*2+6, 41*2-13, 95-28-32,
     ])
   })
