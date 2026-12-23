@@ -5,7 +5,7 @@ import type { Question } from './question'
 
 const unit = curriculum.math[0]
 const added = unit.questions.slice(16)
-const groups = ['change', 'budget', 'compare-then-change', 'combine-then-compare']
+const groups = ['change', 'budget', 'compare-then-change', 'combine-then-compare', 'chain-compare', 'original-total']
 const numbers = (s: string) => (s.match(/\d+/g) ?? []).map(Number)
 const add = (a: number, b: number) => ({ a, op: '＋', b, result: a + b })
 const subtract = (a: number, b: number) => ({ a, op: '－', b, result: a - b })
@@ -26,6 +26,15 @@ function solve(q: Question): Step[] {
     }
     case 'combine-then-compare':
       return [add(a, b), q.prompt.includes('少') ? subtract(c, a + b) : subtract(a + b, c)]
+    case 'chain-compare': {
+      const signs = q.prompt.match(/[多少短]/g)
+      expect(signs).toHaveLength(2)
+      const first = (signs![0] === '多' ? add : subtract)(a, b)
+      return [first, (signs![1] === '多' ? add : subtract)(first.result, c)]
+    }
+    case 'original-total':
+      expect(q.prompt).toMatch(/賣出.*賣出.*還剩|用掉.*用掉.*還剩/)
+      return [add(a, b), add(a + b, c)]
     default: throw new Error(q.id)
   }
 }
@@ -78,6 +87,12 @@ function verifyChoices(q: Question, expected: Step[]) {
       // 先求兩班的差、算出第三班與第一班的差後又加回去。
       distractors = [[subtract(b, a), subtract(c, b - a)], [subtract(c, a), add(b, c - a)]]
       break
+    case 'chain-compare':
+      distractors = [[subtract(a, b), subtract(a - b, c)], [first, add(first.result, c)]]
+      break
+    case 'original-total':
+      distractors = [[first, subtract(first.result, c)], [subtract(a, b), add(a - b, c)]]
+      break
     default: throw new Error(q.id)
   }
   expect(options).toHaveLength(3)
@@ -95,8 +110,8 @@ it('第六單元各題不可使用同一組三個已知數，即使順序不同'
   }
 })
 
-it('第六單元新增四組，每組三題輸入一題選擇，題號連續，所有數都在 100 以內', () => {
-  expect(added).toHaveLength(16)
+it('第六單元新增六組，每組三題輸入一題選擇，題號連續，所有數都在 100 以內', () => {
+  expect(added).toHaveLength(24)
   groups.forEach((group, i) => {
     const four = added.slice(i * 4, i * 4 + 4)
     expect(four.every(q => q.group === group)).toBe(true)
@@ -117,17 +132,19 @@ it.each(added)('$id 由題意驗算兩步、解說、答案與各選項', q => {
   const result = expected[1].result
   expect(readSteps(q.why)).toEqual(expected)
   expect(numbers(q.why).at(-1)).toBe(result)
-  expect(q.why).toMatch(/。[^。]*\d+ [元隻顆株根條塊杯個][^。]*。$/)
+  expect(q.why).toMatch(/。[^。]*\d+ [元隻顆株根條塊杯個艘公枝分朵張][^。]*。$/)
   expect(result).toBeGreaterThanOrEqual(1)
   expect(result).toBeLessThanOrEqual(99)
   if (q.kind === 'number') expect(Number(q.answer)).toBe(result)
   else verifyChoices(q, expected)
 })
 
-it('至少八題需要進位或退位', () => {
+it('兩批新增題各至少一半需要進位或退位', () => {
   const regroup = ({ a, b, op }: Step) => [10, 100].some(place =>
     op === '＋' ? a % place + b % place >= place : a % place < b % place)
-  expect(added.filter(q => solve(q).some(regroup)).length).toBeGreaterThanOrEqual(8)
+  for (const batch of [added.slice(0, 16), added.slice(16)]) {
+    expect(batch.filter(q => solve(q).some(regroup)).length).toBeGreaterThanOrEqual(batch.length / 2)
+  }
 })
 
 it.each(['lesson', 'exam'] as const)('新進度 %s 每次分組不同，兩千次涵蓋第六單元全部題目', mode => {

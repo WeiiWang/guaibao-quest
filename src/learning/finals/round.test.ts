@@ -46,7 +46,7 @@ describe('二上期末野餐', () => {
         }
       }
     }
-    expect(ids.size).toBe(310)
+    expect(ids.size).toBe(375)
   })
 
   it('逐字考查 51 個習寫字和 7 個認讀字，練字不重複、不混入新增認讀字', () => {
@@ -98,7 +98,7 @@ describe('二上期末野餐', () => {
     }
     for (const [unit, table] of [[1, [2, 5, 4, 8]], [3, [3, 6, 9, 7]]] as const) {
       const qs = curriculum.math[unit].questions
-      expect(qs).toHaveLength(52)
+      expect(qs).toHaveLength(60)
       qs.slice(0, 36).forEach((q, i) => {
         const a = table[Math.floor(i / 9)]
         const b = (i % 9) + 1
@@ -115,7 +115,7 @@ describe('二上期末野餐', () => {
       const contextQs = qs.slice(36, 40)
       expect(contextQs.map(q => q.group)).toEqual(table.map(String))
       for (const q of contextQs) expect(q.prompt).toContain('每份數 × 份數')
-      qs.slice(40).forEach((q, i) => {
+      qs.slice(40, 52).forEach((q, i) => {
         const [, a, b, product] = q.prompt.match(/^([0-9]+) × ([0-9]+) ＝ ([0-9]+)，/)!
         expect(a).toBe(q.group)
         expect(Number(product)).toBe(Number(a) * Number(b))
@@ -192,7 +192,7 @@ describe('二上期末野餐', () => {
     }
     const unit10 = curriculum.math[4].questions
     expect(unit10.filter(q => q.cups).length).toBeGreaterThanOrEqual(5)
-    expect(new Set(unit10.map(q => q.group ?? q.kind))).toEqual(new Set(['scale', 'weight', 'capacity', 'conservation']))
+    expect(new Set(unit10.map(q => q.group ?? q.kind))).toEqual(new Set(['scale', 'weight', 'capacity', 'conservation', 'weight-unit']))
     expect(unit10.filter(q => q.group === 'conservation').map(q => q.answer)).toEqual(['一樣重', '3 個', '兩邊一樣高', '捲成一圈'])
   })
 

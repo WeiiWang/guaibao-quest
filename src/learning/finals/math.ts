@@ -1,3 +1,4 @@
+import { clockPractice, compare7, compare9, twoSteps, weightUnits } from './mathPractice'
 import { lesson, numeric, pick, type Task } from './question'
 
 const arithmetic: Task[] = [
@@ -296,15 +297,17 @@ const conservation = [
 ].map(q => ({ ...q, group: 'conservation' }))
 
 export const math = [
-  lesson('math', 6, '兩步驟的加減', 'carrot', arithmetic),
+  lesson('math', 6, '兩步驟的加減', 'carrot', [...arithmetic, ...twoSteps]),
   lesson('math', 7, '2、5、4、8 的乘法', 'peach', [
     ...products([2, 5, 4, 8]), ...mulContext7,
     ...terms(2, [5, 8, 3]), ...terms(5, [3, 4, 6]), ...terms(4, [7, 2, 9]), ...terms(8, [4, 6, 5]),
+    ...compare7,
   ]),
-  lesson('math', 8, '幾時幾分', 'riceball', timeTasks),
+  lesson('math', 8, '幾時幾分', 'riceball', [...timeTasks, ...clockPractice]),
   lesson('math', 9, '3、6、9、7 的乘法', 'watermelon', [
     ...products([3, 6, 9, 7]), ...mulContext9,
     ...terms(3, [7, 4, 8]), ...terms(6, [9, 5, 2]), ...terms(9, [2, 7, 4]), ...terms(7, [5, 8, 6]),
+    ...compare9,
   ]),
-  lesson('math', 10, '容量與重量', 'cake', [...compare, ...conservation]),
+  lesson('math', 10, '容量與重量', 'cake', [...compare, ...conservation, ...weightUnits]),
 ]

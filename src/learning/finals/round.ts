@@ -50,22 +50,28 @@ export function score(round: Round) {
   return round.answers.filter((a, i) => lookup(round.ids[i]).q.answer === a).length
 }
 
-// 每一份試卷涵蓋每一課。課內按題型輪流抽，避免只考同一組乘法或只考讀鐘。
-function draw(lesson: Lesson, n: number, p: FinalsProgress, active: Set<string>, rng: Rng, focus = false): string[] {
-  // 單課優先補錯題，綜合與考卷將它們和沒答對過的題目放在同一層。
-  const priority = (q: Question) => {
-    if (active.has(q.id)) return focus ? 0 : 1
-    return p.solved.includes(q.id) ? 2 : 1
-  }
+function groupQueues(questions: Question[], rng: Rng, unit?: Lesson) {
   const groups = new Map<string, Question[]>()
-  for (const q of lesson.questions) {
+  for (const q of questions) {
     const category = q.group ?? (q.clock ? 'clock' : /[ㄅ-ㄩ]/.test(q.answer) ? 'sound' : q.kind)
     const list = groups.get(category) ?? []
     list.push(q)
     groups.set(category, list)
   }
-  const queues = shuffled([...groups.values()], rng).map(qs =>
-    shuffled(qs, rng).sort((a, b) => priority(a) - priority(b)))
+  const queues = shuffled([...groups.values()], rng).map(qs => shuffled(qs, rng))
+  // 同等優先時，國語每五組保留選字、讀音，時間每四組保留讀鐘、撥鐘。
+  // 其餘組仍參與錯題和未答對題的優先排序。錯題再戰不預留題型。
+  if (unit?.subject !== 'zh' && unit?.id !== 'math8') return queues
+  const chinese = unit.subject === 'zh'
+  const reserved = ([q]: Question[]) => chinese ? q.group?.startsWith('vocabulary-') : q.clock || q.kind === 'setClock'
+  const others = queues.filter(qs => !reserved(qs))
+  const slots = chinese ? 3 : 2
+  return [...shuffled([...queues.filter(reserved), ...others.slice(0, slots)], rng), ...others.slice(slots)]
+}
+
+// 每一份試卷涵蓋每一課。課內按題型輪流抽，避免只考同一組乘法或只考讀鐘。
+function draw(queues: Question[][], n: number, priority: (q: Question) => number): string[] {
+  for (const queue of queues) queue.sort((a, b) => priority(a) - priority(b))
   const ids: string[] = []
   // 優先還沒答對的題目，再輪回舊題。
   for (const rank of [0, 1, 2]) {
@@ -103,13 +109,21 @@ export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: str
   if (mode === 'exam' && saved && saved.answers.length < examSize && saved.ids.length === examSize &&
       saved.ids.every(id => byId.get(id)?.lesson.subject === subject)) return resumeExam(saved)
   const active = new Set(reviewState(subject, p, today).active)
+  // 單課優先補錯題，綜合與考卷將它們和沒答對過的題目放在同一層。
+  const priority = (q: Question) => {
+    if (active.has(q.id)) return mode === 'lesson' ? 0 : 1
+    return p.solved.includes(q.id) ? 2 : 1
+  }
+  const fromUnit = (u: Lesson, n: number) => draw(groupQueues(u.questions, rng, u), n, priority)
   let ids: string[]
-  if (mode === 'review') ids = [...active].slice(0, goal)
-  else if (mode === 'lesson' && unit) ids = draw(unit, goal, p, active, rng, true)
+  if (mode === 'review') {
+    const missed = [...active].map(id => lookup(id).q)
+    ids = draw(groupQueues(missed, rng), Math.min(goal, missed.length), priority)
+  } else if (mode === 'lesson' && unit) ids = fromUnit(unit, goal)
   else {
     const pool = shuffled(curriculum[subject], rng)
     const size = mode === 'exam' ? examSize : pool.length
-    ids = pool.flatMap((u, i) => draw(u, Math.floor(size / pool.length) + Number(i < size % pool.length), p, active, rng))
+    ids = pool.flatMap((u, i) => fromUnit(u, Math.floor(size / pool.length) + Number(i < size % pool.length)))
   }
   return { subject, mode, ids: shuffled(ids, rng), answers: [] }
 }

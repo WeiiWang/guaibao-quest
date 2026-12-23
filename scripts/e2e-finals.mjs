@@ -161,7 +161,7 @@ try {
   await by('result').waitFor()
   assert.match(await by('result').innerText(), /蘋果已放進背包/)
   await click('回去選關')
-  assert.match(await by('zh7').innerText(), /答對過 5／15 題/)
+  assert.match(await by('zh7').innerText(), /答對過 5／20 題/)
   assert.match(await by('zh7').innerText(), /食物已拿到/)
   let wrongId
   for (const subject of ['zh', 'math']) {
