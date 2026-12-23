@@ -2,6 +2,11 @@ import { expect, it } from 'vitest'
 import { emptyProgress, type FinalsProgress } from './round'
 import { markWriting, practiceWords, writingStart } from './writing'
 
+it('第 11 課用從椅子上起身的情境區分「站」和「佔」', () => {
+  expect(practiceWords.find(w => w.unit.number === 11 && w.char === '站'))
+    .toMatchObject({ clue: '從椅子上□起來', sound: 'ㄓㄢˋ' })
+})
+
 it('練字接續未寫對的字，可以只練標記過的字，熟悉後仍能再練', () => {
   const p = emptyProgress()
   const first = markWriting(p, '衣', false, false)
