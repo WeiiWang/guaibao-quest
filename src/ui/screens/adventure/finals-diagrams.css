@@ -1,0 +1,145 @@
+/* 期末闖關圖解與互動字卡補充樣式（獨立於 finals.css，由 FinalsTask 載入） */
+.fq-cups {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 420px);
+  padding: 12px 14px 10px;
+  border-radius: 22px;
+  background: #f5fbff;
+  border: 3px solid #cce6f5;
+  box-shadow: inset 0 2px 0 #ffffff;
+}
+
+.fq-cups-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.fq-cup-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.fq-cup-svg {
+  width: clamp(82px, 18vw, 112px);
+  height: clamp(88px, 19vw, 118px);
+  display: block;
+  overflow: visible;
+}
+
+.fq-cup-label {
+  font-size: 0.98rem;
+  font-weight: 850;
+  color: #2f4c63;
+  line-height: 1.25;
+}
+
+.fq-cup-scoops {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 112px;
+}
+
+.fq-cup-scoops svg {
+  width: 16px;
+  height: 18px;
+  display: block;
+}
+
+.fq-cups-pour {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  margin-bottom: 24px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #e1f3ff;
+  color: #2e77a8;
+  box-shadow: 0 3px 0 #b4d8ef;
+}
+
+.fq-cups-caption {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #4f6a7d;
+}
+
+.fq-corrections .fq-cups {
+  align-self: center;
+}
+
+.fq-order output.fq-order-tray {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+}
+
+.fq-order button.fq-order-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  background: #fffdf5;
+  color: #3a2d24;
+  font-size: 1.25rem;
+  font-weight: 850;
+  box-shadow: 0 3px 0 #d9a752, inset 0 0 0 2px #f2cf84;
+  cursor: pointer;
+}
+
+.fq-order button.fq-order-chip:hover {
+  background: #fff4d8;
+}
+
+.fq-order button.fq-order-chip:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #d9a752, inset 0 0 0 2px #f2cf84;
+}
+
+.fq-order-chip-x {
+  width: 16px;
+  height: 16px;
+  color: #a66927;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 620px) {
+  .fq-cups {
+    padding: 10px 8px 8px;
+    border-radius: 18px;
+  }
+  .fq-cups-row {
+    gap: 8px;
+  }
+  .fq-cups-pour {
+    width: 32px;
+    height: 32px;
+    margin-bottom: 20px;
+  }
+  .fq-cup-label {
+    font-size: 0.88rem;
+  }
+  .fq-order button.fq-order-chip {
+    min-height: 40px;
+    padding: 5px 10px;
+    font-size: 1.1rem;
+  }
+}

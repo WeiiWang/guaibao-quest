@@ -33,3 +33,12 @@ dev 模式下可在 console 用 `__debug.advanceHours(n)` / `__debug.advanceDays
 - 領域邏輯 `src/learning/`：抽題與關卡規劃（select）、難度/掌握/複習排程（skills）、計分（scoring）、家長報告（report）、遊玩時間（playtime）、語音（speech）、音效（sfx）。
 - 開發時可用網址 hash 直達畫面：`#map`（冒險地圖）、`#workshop`（工坊）。
 - e2e：`pnpm dev --port 5182 --strictPort`，另一個終端 `BASE_URL=http://localhost:5182 pnpm e2e:adventure`。
+
+## 二上期末闖關
+
+從「冒險地圖」點「期末闖關」，或直接用 `#finals`。範圍依康軒二上國語第 7–12 課、數學第 6–10 單元，自編練習題與解說。
+
+- 每關 5 題，累積答對 5 道不同題目送一次食物。綜合練習每關抽 1 題，錯題在答對後移除。手寫練字採自行對照，乘法配對和手寫皆不計分。
+- 每科挑戰 20 題，每題 5 分。確認答案後可離開續考，交卷才訂正。個別孩子的進度、錯題、分數和草稿存於 IndexedDB 的 `Settings.finals`。
+- 題庫位於 `src/learning/finals/`。同一課的題號依陣列位置保存，新增題目請接在該課最後。
+- 開發驗證可執行 `pnpm dev --port 5182 --strictPort`，另一個終端執行 `pnpm e2e:finals` 或 `E2E_BROWSER=webkit pnpm e2e:finals`。

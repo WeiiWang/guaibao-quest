@@ -63,3 +63,22 @@
   .adv-map .adv-subject { min-width: 0; padding-right: 14px; font-size: 1.15rem; gap: 8px; }
   .adv-map .adv-subject-glyph { width: 46px; height: 46px; font-size: 1rem; }
 }
+
+.adv-map .finals-entry {
+  --b: var(--butter); --bd: var(--butter-deep);
+  display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; padding: 2px 15px 2px 8px;
+  min-height: 48px; font-size: 1.1rem; white-space: nowrap;
+}
+@media (max-width: 810px) {
+  .adv-map .screen-header h1 { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+  .adv-map .screen-header .header-right { flex: 1; }
+  .adv-map .screen-header { flex-wrap: wrap; gap: 8px; }
+  .adv-map .screen-header .back { white-space: nowrap; }
+}
+@media (max-width: 620px) {
+  .adv-map .screen-header .header-right { flex-wrap: wrap; row-gap: 8px; }
+  .adv-map .screen-header .ss-entry span { display: none; }
+  .adv-map .screen-header .ss-entry { padding: 2px 6px; margin-right: 0; }
+  .adv-map .screen-header .finals-entry { padding-inline: 8px 12px; font-size: 1rem; }
+  .adv-map .screen-header .mat-chip { flex: 0 0 auto; }
+}

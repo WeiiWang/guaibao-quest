@@ -30,6 +30,8 @@ export function musicSceneFor(screen: SceneScreen, opts: { locked: boolean; lock
       return getTimeOfDay(opts.now, opts.todMode) === 'night' ? 'home-night' : 'home-day'
     case 'map':
       return 'map'
+    case 'finals':
+      return 'stage'
     case 'stage': {
       if (screen.ceremony) return 'ceremony'
       const kind = screen.chapterId ? getChapter(screen.chapterId)?.stations[(screen.station ?? 1) - 1]?.kind : undefined

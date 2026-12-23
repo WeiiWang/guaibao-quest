@@ -15,6 +15,7 @@ import {
   ColoringPlayScreen,
   CrashProbe,
   DotsPlayScreen,
+  FinalsScreen,
   FriendsScreen,
   GalleryScreen,
   HatPreview,
@@ -71,7 +72,7 @@ export type Screen =
   | { name: 'map' }
   | { name: 'workshop'; wish?: string }
   | { name: 'parent' }
-  | { name: 'map' }
+  | { name: 'finals' }
   | { name: 'stage'; chapterId: string; station: number; ceremony?: boolean }
   | { name: 'workshop'; wish?: string }
   | { name: 'gallery' }
@@ -86,12 +87,13 @@ export type Screen =
   | { name: 'game'; id: PlayGameId }
 
 /** 兒童端畫面中，時間到會被鎖住的（學習與餵食）；任務、著色、家長區不鎖 */
-const LOCKABLE: Screen['name'][] = ['home', 'map', 'stage', 'workshop', 'stories', 'playground', 'town', 'game']
+const LOCKABLE: Screen['name'][] = ['home', 'map', 'stage', 'finals', 'workshop', 'stories', 'playground', 'town', 'game']
 
 /** 網址 hash 直達畫面（#map、#workshop），開發與 e2e 用；首頁入口由首頁自己提供 */
 function screenFromHash(): Screen {
   const h = typeof location === 'undefined' ? '' : location.hash.replace(/^#\/?/, '')
   if (h === 'map') return { name: 'map' }
+  if (h === 'finals') return { name: 'finals' }
   if (h === 'workshop') return { name: 'workshop' }
   if (h === 'gallery') return { name: 'gallery' }
   if (h === 'friends') return { name: 'friends' }
@@ -306,6 +308,9 @@ function Main({ childName, childId }: { childName: string; childId: string }) {
         break
       case 'map':
         body = <MapScreen onBack={home} go={go} />
+        break
+      case 'finals':
+        body = <FinalsScreen onBack={() => go('map')} />
         break
       case 'stage':
         body = screen.ceremony ? (

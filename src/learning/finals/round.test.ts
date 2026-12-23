@@ -1,0 +1,170 @@
+import 'fake-indexeddb/auto'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { describe, expect, it } from 'vitest'
+import { GuaibaoDB } from '../../db/db'
+import { Repo } from '../../db/repo'
+import { saveFinals } from '../../db/finals'
+import { FOOD_IDS } from '../../domain/constants'
+import { Diagram, FinalsTask } from '../../ui/screens/adventure/FinalsTask'
+import { makeRng } from '../rng'
+import { curriculum, earned, emptyProgress, lessons, lookup, mistakes, plan, score, settle, type Round } from './round'
+
+describe('二上期末野餐', () => {
+  it('涵蓋 11 關，題號唯一，選項、重組、輸入及撥鐘都能作答', () => {
+    expect(curriculum.zh.map(l => l.number)).toEqual([7, 8, 9, 10, 11, 12])
+    expect(curriculum.math.map(l => l.number)).toEqual([6, 7, 8, 9, 10])
+    const ids = new Set<string>()
+    for (const lesson of lessons) {
+      expect(FOOD_IDS).toContain(lesson.food)
+      for (const q of lesson.questions) {
+        expect(ids.has(q.id)).toBe(false)
+        ids.add(q.id)
+        expect(q.why.length).toBeGreaterThan(5)
+        if (q.kind === 'pick') {
+          expect(new Set(q.options).size).toBe(3)
+          expect(q.options).toContain(q.answer)
+        } else if (q.kind === 'order') {
+          expect(new Set(q.parts).size).toBe(q.parts.length)
+          expect(q.parts.join('')).toBe(q.answer)
+        } else if (q.kind === 'number') expect(q.answer).toMatch(/^\d{1,2}$/)
+        else if (q.kind === 'setClock') expect(q.answer).toMatch(/^(?:[1-9]|1[0-2]):[0-5][05]$/)
+        else expect([q.left, q.right, '一樣重']).toContain(q.answer)
+        if (q.clock) expect(q.answer.split(':').map(Number)).toEqual(q.clock)
+        if (q.cups) {
+          expect(q.cups.caption.length).toBeGreaterThan(2)
+          expect(q.cups.cups.length).toBeGreaterThanOrEqual(2)
+          for (const cup of q.cups.cups) {
+            expect(cup.label.length).toBeGreaterThan(0)
+            expect(cup.fill).toBeGreaterThanOrEqual(0)
+            expect(cup.fill).toBeLessThanOrEqual(1)
+            if (cup.scoops != null) expect(cup.scoops).toBeGreaterThan(0)
+          }
+        }
+      }
+    }
+    expect(ids.size).toBe(208)
+  })
+
+  it('乘法答案與連加相同，交換誘答必明定每份數 × 份數，兩步驟自行計算', () => {
+    const evalMul = (expr: string) => {
+      const m = expr.match(/^(\d+)\s*×\s*(\d+)$/)
+      return m ? Number(m[1]) * Number(m[2]) : null
+    }
+    for (const [unit, table] of [[1, [2, 5, 4, 8]], [3, [3, 6, 9, 7]]] as const) {
+      const qs = curriculum.math[unit].questions
+      expect(qs).toHaveLength(40)
+      qs.slice(0, 36).forEach((q, i) => {
+        const a = table[Math.floor(i / 9)]
+        const b = (i % 9) + 1
+        if (q.kind === 'pick') expect(q.answer).toBe(`${a} × ${b}`)
+        else expect(Number(q.answer)).toBe(Array(b).fill(a).reduce((sum, v) => sum + v))
+      })
+      for (const q of qs) {
+        if (q.kind !== 'pick') continue
+        const ansVal = evalMul(q.answer)
+        if (ansVal == null) continue
+        const equalDistractors = q.options.filter(o => o !== q.answer && evalMul(o) === ansVal)
+        if (equalDistractors.length > 0) expect(q.prompt).toContain('每份數 × 份數')
+      }
+      const contextQs = qs.slice(36)
+      expect(contextQs.map(q => q.group)).toEqual(table.map(String))
+      for (const q of contextQs) expect(q.prompt).toContain('每份數 × 份數')
+    }
+    expect(curriculum.math[0].questions.filter(q => q.kind === 'number').map(q => Number(q.answer))).toEqual([
+      26+14+8, 63-17-8, 38-12+9, 25+18-15, 72-26+9, 37+28-19, 90-35-27, 19+8+21, 80-34-29, 32*2+6, 41*2-13, 95-28-32,
+    ])
+  })
+
+  it('整點鐘解法明確說明整點，容量單元涵蓋圖解與題型分組', () => {
+    const exactHour = curriculum.math[2].questions.filter(q => q.clock?.[1] === 0)
+    expect(exactHour.length).toBeGreaterThan(0)
+    for (const q of exactHour) {
+      expect(q.why).toContain('整點')
+      expect(q.why).not.toContain('0 小格')
+    }
+    const unit10 = curriculum.math[4].questions
+    expect(unit10.filter(q => q.cups).length).toBeGreaterThanOrEqual(5)
+    expect(new Set(unit10.map(q => q.group ?? q.kind))).toEqual(new Set(['scale', 'weight', 'capacity']))
+  })
+
+  it('Diagram 支援撥鐘目標圖與容量水杯圖，且撥鐘作答時不預洩答案鐘', () => {
+    const setClockQ = curriculum.math[2].questions.find(q => q.kind === 'setClock')!
+    const [h, m] = setClockQ.answer.split(':').map(Number)
+    const reviewHtml = renderToStaticMarkup(createElement(Diagram, { q: setClockQ }))
+    expect(reviewHtml).toContain('fq-clock')
+    expect(reviewHtml).toContain(`rotate(${h * 30 + m / 2})`)
+    expect(reviewHtml).toContain(`rotate(${m * 6})`)
+
+    const taskHtml = renderToStaticMarkup(createElement(FinalsTask, {
+      q: setClockQ, busy: false, label: '確定答案', submit: () => {},
+    }))
+    expect(taskHtml.match(/fq-clock/g)).toHaveLength(1)
+    expect(taskHtml).toContain('rotate(360)')
+
+    const cupQ = curriculum.math[4].questions.find(q => q.cups?.cups.some(c => c.scoops))!
+    const cupHtml = renderToStaticMarkup(createElement(Diagram, { q: cupQ }))
+    expect(cupHtml).toContain('fq-cups')
+    expect(cupHtml).toContain('fq-cup-scoops')
+    expect(cupHtml).toContain('水壺（6 杯）')
+  })
+
+  it.each(['zh', 'math'] as const)('%s 每卷 20 題不重複，混合每關一題，單關每局五題', subject => {
+    const p = emptyProgress()
+    for (let seed = 1; seed <= 50; seed++) {
+      const rng = makeRng(seed)
+      const exam = plan(subject, 'exam', p, undefined, rng)
+      expect(new Set(exam.ids).size).toBe(20)
+      const mix = plan(subject, 'mix', p, undefined, rng)
+      for (const u of curriculum[subject]) {
+        expect(mix.ids.filter(id => lookup(id).lesson === u)).toHaveLength(1)
+        const ids = exam.ids.filter(id => lookup(id).lesson === u)
+        expect([3, 4]).toContain(ids.length)
+        if (u.id === 'math7' || u.id === 'math9') expect(new Set(ids.map(id => lookup(id).q.group)).size).toBe(4)
+        expect(new Set(plan(subject, 'lesson', p, u, rng).ids).size).toBe(5)
+      }
+    }
+  })
+
+  it('考卷可續答，交卷前不計分，分科記錄最高分，錯題答對才移除', () => {
+    const p = emptyProgress()
+    const round = plan('zh', 'exam', p)
+    round.answers = ['錯']
+    const draft = settle(p, round).progress
+    expect(draft.solved).toEqual([])
+    expect(draft.missed).toEqual([])
+    expect(draft.best).toEqual({})
+    const next = plan('zh', 'exam', draft)
+    expect(next).toEqual(round)
+    const done = { ...next, answers: ['錯', ...next.ids.slice(1).map(id => lookup(id).q.answer)] }
+    expect(score(done)).toBe(19)
+    const result = settle(draft, done).progress
+    expect(result.drafts).toEqual({})
+    expect(result.best).toEqual({ zh: 95 })
+    expect(mistakes('math', result)).toEqual([])
+    const review = plan('zh', 'review', result)
+    expect(review.ids).toEqual([round.ids[0]])
+    review.answers = [lookup(review.ids[0]).q.answer]
+    const fixed = settle(result, review).progress
+    expect(fixed.missed).toEqual([])
+    expect(settle(fixed, { ...done, answers: done.ids.map(() => '錯') }).progress.best.zh).toBe(95)
+  })
+
+  it('每關累積五道不同正解只送一份食物，即使同時存檔', async () => {
+    const d = new GuaibaoDB('test-finals')
+    const repo = new Repo(d)
+    await repo.onboard({ pin: '1234', childName: '小明', petName: '' })
+    const unit = curriculum.zh[0]
+    const round: Round = plan('zh', 'lesson', emptyProgress(), unit)
+    for (const id of round.ids.slice(0, 4)) {
+      round.answers.push(lookup(id).q.answer)
+      expect((await saveFinals(round, d)).rewards).toEqual([])
+    }
+    round.answers.push(lookup(round.ids[4]).q.answer)
+    const results = await Promise.all([saveFinals(round, d), saveFinals(round, d)])
+    expect(results.flatMap(r => r.rewards)).toEqual(['apple'])
+    expect((await d.inventory.get('apple'))?.qty).toBe(1)
+    expect(earned(unit, (await repo.getSettings())!.finals!)).toBe(5)
+    await d.delete()
+  })
+})

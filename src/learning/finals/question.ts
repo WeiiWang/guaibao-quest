@@ -1,0 +1,63 @@
+import type { FOOD_IDS } from '../../domain/constants'
+
+export type Subject = 'zh' | 'math'
+export type Food = (typeof FOOD_IDS)[number]
+
+export type CupSpec = {
+  label: string
+  /** 0..1 水位比例 */
+  fill: number
+  size?: number
+  shape?: 'normal' | 'wide' | 'tall' | 'pitcher'
+  tone?: 'red' | 'blue' | 'mint' | 'amber'
+  scoops?: number
+}
+
+export type CupDiagram = {
+  caption: string
+  pour?: boolean
+  cups: CupSpec[]
+}
+
+export type Task = {
+  prompt: string
+  answer: string
+  why: string
+  group?: string
+  clock?: [hour: number, minute: number]
+  cups?: CupDiagram
+} & (
+  | { kind: 'pick'; options: string[] }
+  | { kind: 'order'; parts: string[] }
+  | { kind: 'number' }
+  | { kind: 'setClock' }
+  | { kind: 'scale'; left: string; right: string; tilt: -1 | 0 | 1 }
+)
+
+export type Question = Task & { id: string }
+export interface Lesson {
+  id: string
+  subject: Subject
+  number: number
+  title: string
+  food: Food
+  questions: Question[]
+}
+
+// 進度和錯題都用題號，既有關卡加題時只往後加，換題則另給新編號。
+export function lesson(subject: Subject, number: number, title: string, food: Food, tasks: Task[]): Lesson {
+  const id = subject + number
+  return { id, subject, number, title, food, questions: tasks.map((t, i) => ({ ...t, id: id + '-' + (i + 1) })) }
+}
+
+export function pick(prompt: string, answer: string, b: string, c: string, why: string): Task {
+  return { kind: 'pick', prompt, answer, options: [answer, b, c], why }
+}
+
+export function order(prompt: string, parts: string[], why: string): Task {
+  return { kind: 'order', prompt, parts, answer: parts.join(''), why }
+}
+
+export function numeric(prompt: string, answer: number, why: string): Task {
+  return { kind: 'number', prompt, answer: String(answer), why }
+}

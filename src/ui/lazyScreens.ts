@@ -59,6 +59,7 @@ const workshop = () => import('./screens/Workshop')
 
 export const ParentArea = lazyNamed(parent, 'ParentArea', { preload: true })
 export const MapScreen = lazyNamed(map, 'MapScreen', { preload: true })
+export const FinalsScreen = lazyNamed(() => import('./screens/adventure/FinalsScreen'), 'FinalsScreen')
 export const StageScreen = lazyNamed(stage, 'StageScreen', { preload: true })
 export const Ceremony = lazyNamed(ceremony, 'Ceremony', { preload: true })
 export const ColoringListScreen = lazyNamed(coloring, 'ColoringListScreen', { preload: true })

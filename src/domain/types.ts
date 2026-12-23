@@ -184,6 +184,7 @@ export interface ColoringSticker {
   rot: number
 }
 export interface Settings {
+  finals?: import('../learning/finals/round').FinalsProgress
   id: string
   pinHash: string
   childName: string

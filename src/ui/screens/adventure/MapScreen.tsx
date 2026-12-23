@@ -202,14 +202,13 @@ export function MapScreen({ onBack, go }: { onBack: () => void; go: (s: Screen) 
         title="冒險地圖"
         onBack={onBack}
         right={
-          storyOn() ? (
-            <>
-              <StoryEntry onOpen={() => go({ name: 'stories' })} />
-              <MaterialsChip />
-            </>
-          ) : (
+          <>
+            <button className="adv-btn finals-entry" onClick={() => go({ name: 'finals' })} data-testid="finals-go">
+              <Icon name="ui-bed-book" size={38} />期末闖關
+            </button>
+            {storyOn() && <StoryEntry onOpen={() => go({ name: 'stories' })} />}
             <MaterialsChip />
-          )
+          </>
         }
       />
 
