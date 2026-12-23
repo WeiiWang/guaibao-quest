@@ -124,6 +124,27 @@ describe('二上期末野餐', () => {
     ])
   })
 
+  it('第 6 單元不用併式，分步選項的每一步都算對，只有正解符合情境', () => {
+    for (const q of curriculum.math[0].questions) {
+      const texts = [q.prompt, q.why, ...(q.kind === 'pick' ? q.options : [])]
+      for (const text of texts) {
+        expect(text.replaceAll(' ', '')).not.toMatch(/\d+[＋－]\d+[＋－]\d+/)
+        for (const [, a, op, b, result] of text.matchAll(/(\d+)([＋－])(\d+)＝(\d+)/g)) {
+          expect(op === '＋' ? Number(a) + Number(b) : Number(a) - Number(b)).toBe(Number(result))
+        }
+      }
+    }
+    for (const [id, ops, total] of [['math6-13', '－＋', '37'], ['math6-16', '－－', '27']]) {
+      const { q } = lookup(id)
+      if (q.kind !== 'pick') throw new Error(id)
+      for (const option of q.options) {
+        expect(option).toMatch(/^\d+[＋－]\d+＝(\d+)，\1[＋－]\d+＝\d+$/)
+        expect(option.replace(/[^＋－]/g, '') === ops).toBe(option === q.answer)
+        expect(option.endsWith('＝' + total)).toBe(option === q.answer)
+      }
+    }
+  })
+
   it('天平解說按圖指出高低與輕重，最後說明題目問的那一邊', () => {
     const scales = curriculum.math[4].questions.filter(q => q.kind === 'scale')
     expect(scales).toHaveLength(5)
