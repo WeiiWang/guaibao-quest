@@ -33,6 +33,7 @@ function solve(q: Question): Step[] {
 function readSteps(text: string): Step[] {
   const steps = [...text.matchAll(/(\d+)([＋－])(\d+)＝(\d+)/g)].map(([, a, op, b, result]) => {
     const step = (op === '＋' ? add : subtract)(Number(a), Number(b))
+    if (op === '－') expect(step.a, text).toBeLessThanOrEqual(100)
     expect(Number(result), text).toBe(step.result)
     return step
   })
@@ -70,8 +71,8 @@ function verifyChoices(q: Question, expected: Step[]) {
       distractors = [[subtract(a, b), subtract(c, a - b)], [first, subtract(c, a)]]
       break
     case 'compare-then-change':
-      // 比少用加法、拿走用加法。
-      distractors = [[add(a, b), subtract(a + b, c)], [first, add(first.result, c)]]
+      // 比少用加法、拿錯大盒的數量來減。
+      distractors = [[add(a, b), subtract(a + b, c)], [first, subtract(a, c)]]
       break
     case 'combine-then-compare':
       // 先求兩班的差、算出第三班與第一班的差後又加回去。
@@ -83,24 +84,30 @@ function verifyChoices(q: Question, expected: Step[]) {
   expect(options).toEqual(expect.arrayContaining([expected, ...distractors]))
 }
 
-it('第六單元新增四組，每組三題輸入一題選擇，題號連續，已知數不重複', () => {
+it('第六單元各題不可使用同一組三個已知數，即使順序不同', () => {
+  const used = new Set<string>()
+  for (const q of unit.questions) {
+    const given = numbers(q.prompt).slice(0, 3)
+    if (given.length < 3) continue
+    const key = given.sort((a, b) => a - b).join(',')
+    expect(used.has(key), q.id).toBe(false)
+    used.add(key)
+  }
+})
+
+it('第六單元新增四組，每組三題輸入一題選擇，題號連續，所有數都在 100 以內', () => {
   expect(added).toHaveLength(16)
   groups.forEach((group, i) => {
     const four = added.slice(i * 4, i * 4 + 4)
     expect(four.every(q => q.group === group)).toBe(true)
     expect(four.map(q => q.kind)).toEqual(['number', 'number', 'number', 'pick'])
   })
-  const used = new Set(unit.questions.slice(0, 16).flatMap(q => numbers(q.prompt)))
   added.forEach((q, i) => {
     expect(q.id).toBe('math6-' + (17 + i))
     expect(numbers(q.prompt)).toHaveLength(3)
-    for (const n of numbers(q.prompt)) {
-      expect(used.has(n)).toBe(false)
-      used.add(n)
-    }
-    for (const text of [q.prompt, q.why, ...(q.kind === 'pick' ? q.options : [])]) {
+    for (const text of [q.prompt, q.answer, q.why, ...(q.kind === 'pick' ? q.options : [])]) {
       expect(text).not.toMatch(/[×÷()（）+-]|[＋－]\d+[＋－]/)
-      expect(numbers(text).every(n => n >= 0 && n <= 200)).toBe(true)
+      expect(numbers(text).every(n => n >= 0 && n <= 100), q.id + ' ' + text).toBe(true)
     }
   })
 })
@@ -111,11 +118,10 @@ it.each(added)('$id 由題意驗算兩步、解說、答案與各選項', q => {
   expect(readSteps(q.why)).toEqual(expected)
   expect(numbers(q.why).at(-1)).toBe(result)
   expect(q.why).toMatch(/。[^。]*\d+ [元隻顆株根條塊杯個][^。]*。$/)
-  if (q.kind === 'number') {
-    expect(result).toBeGreaterThanOrEqual(1)
-    expect(result).toBeLessThanOrEqual(99)
-    expect(Number(q.answer)).toBe(result)
-  } else verifyChoices(q, expected)
+  expect(result).toBeGreaterThanOrEqual(1)
+  expect(result).toBeLessThanOrEqual(99)
+  if (q.kind === 'number') expect(Number(q.answer)).toBe(result)
+  else verifyChoices(q, expected)
 })
 
 it('至少八題需要進位或退位', () => {
