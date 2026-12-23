@@ -55,7 +55,7 @@ describe('二上期末野餐', () => {
     curriculum.zh.forEach((unit, i) => {
       const [writing, reading] = scope[i]
       const grid = writingWords(unit.number)
-      expect(grid).toHaveLength([7, 13, 16, 13, 11, 20][i])
+      expect(grid).toHaveLength([7, 12, 17, 15, 11, 18][i])
       expect(new Set(grid.map(w => w.char)).size).toBe(grid.length)
       for (const char of writing + reading) {
         const { q } = lookup(`${unit.id}-${char}`)
@@ -68,7 +68,7 @@ describe('二上期末野餐', () => {
           expect(q.why).toContain(w!.sound)
         }
         if (q.answer === char) {
-          expect(q.prompt).toContain(w!.clue)
+          expect(q.prompt).toContain(char === '旅' ? '□行' : w!.clue)
           expect(q.prompt).toContain(w!.sound)
           expect(q.prompt).not.toContain(char)
         } else {
@@ -78,6 +78,11 @@ describe('二上期末野餐', () => {
         }
       }
     })
+    const all = curriculum.zh.flatMap(u => writingWords(u.number))
+    expect(new Set(all.map(w => w.char)).size).toBe(80)
+    expect(all.some(w => w.char === '熊')).toBe(false)
+    expect(all.filter(w => w.review).map(w => w.char).join('')).toBe('陪重新祝信樂遠暖熱愛')
+    expect(all.find(w => w.char === '相')).toMatchObject({ sound: 'ㄒㄧㄤ', clue: '「大」和「小」的意思□反' })
     expect(lookup('zh10-梨').q.why).toContain('雪梨')
     for (const [id, sound] of [['zh8-行', 'ㄒㄧㄥˊ'], ['zh9-沖', 'ㄔㄨㄥ'], ['zh9-少', 'ㄕㄠˇ'], ['zh10-待', 'ㄉㄞˋ']]) {
       expect(lookup(id).q.answer).toBe(sound)

@@ -39,6 +39,7 @@ function WritingGrid({ word, next }: { word: WritingWord; next: () => void }) {
   return <>
     <h2>{clue}（{sound}）</h2>
     <span>{reveal ? '看看筆畫和位置，和你寫的一樣嗎？' : clue.includes('□□') ? '兩格填相同的字，寫一次就好。' : '看注音，用手指在格子裡寫國字。'}</span>
+    {reveal && char === '臺' && <b>課本寫「臺」。</b>}
     <div className="fq-writing">
       <canvas width="500" height="500" ref={canvas} aria-label="手寫格"
         onPointerDown={e => draw(e, true)} onPointerMove={e => draw(e, false)}
