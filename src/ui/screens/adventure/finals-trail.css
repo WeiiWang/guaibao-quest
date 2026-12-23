@@ -1,7 +1,7 @@
 /* 期末闖關的野餐旅程：選關的路、食物飛進籃子、收尾句。先排手機直向，再用 min-width: 621px 放大到 iPad。 */
 .fq-trail {
   --pet: 50px; --gap: 8px;
-  position: relative; isolation: isolate; overflow: clip; /* 轉向的瞬間路還是舊的寬度，不能把頁面撐寬 */
+  position: relative; isolation: isolate; overflow-x: clip; /* 轉向的瞬間路還是舊的寬度，不能把頁面撐寬 */
   display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px var(--gap);
   margin-top: 10px; padding: 4px 12px 14px; border-radius: 24px;
   background: linear-gradient(#e6f5cf, #cdeab0);

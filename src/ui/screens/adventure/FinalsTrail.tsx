@@ -103,7 +103,8 @@ export function FinalsTrail({ subject, progress, missed, walkFrom, onArrive, onS
     const end = map.points[toIndex]
     const frames = Array.from({ length: 31 }, (_, i) => {
       const p = path.getPointAtLength(a + ((b - a) * i) / 30)
-      return { transform: `translate(${p.x - end.x}px, ${p.y - end.y}px)` }
+      // 寵物站在路的左邊：走最左側那段路時不能走出畫面
+      return { transform: `translate(${Math.max(p.x, el.offsetWidth + 6) - end.x}px, ${p.y - end.y}px)` }
     })
     const walk = el.animate?.(frames, { duration: WALK_MS, easing: 'ease-in-out', fill: 'backwards' })
     // 用計時器收尾：切到背景或動畫被打斷也一定會走完

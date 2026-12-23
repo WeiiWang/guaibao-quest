@@ -135,8 +135,15 @@ async function journey() {
     assert.deepEqual(fly, { flies: true, won, confetti: Number(won), told: Number(won) }, '只有拿到食物才放彩帶')
     await page.waitForFunction(n => document.querySelector('[data-testid=finals-basket]').innerText.replace(/\s/g, '') === n + '/11', won ? 1 : 0)
     if (won) await page.evaluate(() => (window.__said = []))
-    // 動畫還在飛就能按下一題
-    await by('next').click({ timeout: 700 })
+    // 動畫還在飛，下一題也沒有被蓋住
+    const free = await page.evaluate(() => {
+      const next = document.querySelector('[data-testid=finals-next]')
+      const b = next.getBoundingClientRect()
+      return { flying: !!document.querySelector('[data-testid=finals-fly]'), hit: document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2) === next && !next.disabled }
+    })
+    assert.ok(free.hit, '下一題被蓋住')
+    if (won) assert.ok(free.flying)
+    await by('next').click()
     if (!won) assert.equal(await page.evaluate(() => document.querySelectorAll('.fq-track .right').length), i)
   }
   await by('closing').getByText('蘋果全都撿好了！果園送我們一顆又大又紅的蘋果。').waitFor()
@@ -182,7 +189,12 @@ async function journey() {
     await by('next').click()
   }
   await by('onward').click()
-  await by('zh9').click({ timeout: 900 })
+  await by('walker').waitFor()
+  assert.equal(await page.evaluate(() => {
+    const walking = document.querySelector('[data-testid=finals-walker]').dataset.walking
+    document.querySelector('[data-testid=finals-zh9]').click()
+    return walking
+  }), 'true')
   await t.story('finals.zh9.enter')
   // 演到一半離開期末闖關：故事關掉後停在新的畫面，沒有卡住
   await page.evaluate(() => (location.hash = 'map'))
@@ -336,6 +348,40 @@ async function oldSaves() {
     await t.story('finals.finale.1')
     await t.skip()
     assert.equal(await at(t), 'picnic')
+    assert.deepEqual(t.errors, [])
+    await t.ctx.close()
+  }
+}
+
+/** 路繞到最左邊那一段時，寵物也要整隻在畫面裡 */
+async function leftTurn() {
+  for (const [width, height, id, before, goal] of [[390, 664, 'zh10', ['zh7', 'zh8', 'zh9'], 'zh11'], [820, 1180, 'zh12', ['zh7', 'zh8', 'zh9', 'zh10', 'zh11'], 'picnic']]) {
+    const t = await trip({ width, height }, { done: before, partial: { [id]: 4 }, seen: ['finals-intro', 'finals-' + id] })
+    await t.go()
+    await t.by(id).click()
+    for (let i = 0; i < FOODS; i++) {
+      await t.answer()
+      await t.by('next').click()
+    }
+    await t.page.evaluate(() => {
+      window.__gap = []
+      const look = () => {
+        const pet = document.querySelector('[data-testid=finals-walker]')
+        if (pet?.dataset.walking) {
+          const a = pet.getBoundingClientRect()
+          const b = pet.parentElement.getBoundingClientRect()
+          window.__gap.push(Math.min(a.left - b.left, b.right - a.right))
+        }
+        requestAnimationFrame(look)
+      }
+      look()
+    })
+    await t.by('onward').click()
+    await t.by('walker').waitFor()
+    await noWalk(t)
+    const gap = await t.page.evaluate(() => window.__gap)
+    assert.ok(gap.length > 5 && Math.min(...gap) >= 0, `${width} 走路時跑出畫面 ${Math.min(...gap)}`)
+    assert.equal(await at(t), goal)
     assert.deepEqual(t.errors, [])
     await t.ctx.close()
   }
@@ -596,6 +642,7 @@ try {
   await journey()
   await examClues()
   await oldSaves()
+  await leftTurn()
   await calmAndQuiet()
   console.log('期末闖關通過，涵蓋', [...seen].join(', '))
 } finally {
