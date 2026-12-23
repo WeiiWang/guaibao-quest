@@ -15,9 +15,11 @@ import { useLearningSettings } from '../../learningHooks'
 import { useNow, useToast } from '../../hooks'
 import { useSpeciesName } from '../../species'
 import { Companion } from './Companion'
-import { Diagram, FinalsTask } from './FinalsTask'
+import { Diagram, FinalsTask, hasDiagram } from './FinalsTask'
+import { Reading } from './FinalsText'
 import { MatchGame, Writing } from './FinalsBonus'
 import './finals.css'
+import './finals-question.css'
 
 const subjects = { zh: '國語', math: '數學' }
 const unitName = (u: Lesson) => `第 ${u.number} ${u.subject === 'zh' ? '課' : '單元'}`
@@ -135,11 +137,14 @@ function Summary({ round, rewards, start, leave, remaining, waiting }: { remaini
         {round.ids.map((id, i) => {
           const { q, lesson } = lookup(id)
           if (q.answer === round.answers[i]) return null
-          return <article key={id}>
+          return <article key={id} className={hasDiagram(q) ? 'has-side' : ''}>
             <small>{unitName(lesson)} · {lesson.title}</small>
-            <b>{q.prompt}</b><Diagram q={q} />
-            <span>你的答案 {round.answers[i]}</span><strong>正確答案 {q.answer}</strong>
-            <span>{q.why}</span><Listen text={q.why} label="唸解法" />
+            <b className="fq-again"><Reading text={q.prompt} ask /></b><Diagram q={q} />
+            <div className="fq-explain">
+              <span className="fq-yours">你的答案 <Reading text={round.answers[i]} /></span>
+              <strong className="fq-answer">正確答案 <Reading text={q.answer} /></strong>
+              <p className="fq-why"><Reading text={q.why} /></p><Listen text={q.why} label="唸解法" />
+            </div>
           </article>
         })}
       </div>}
@@ -218,33 +223,35 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
       {bonus ? subject === 'zh' ? <Writing progress={progress} /> : <MatchGame /> :
         !round ? <Picnic review={review} bonus={() => setBonus(true)} subject={subject} choose={choose} progress={progress} start={start} /> :
         finished ? <Summary waiting={review.waiting.length} remaining={review.active.length} round={round} start={start} leave={leave} rewards={rewards} /> :
-        step && <section className="fq-paper" data-testid="finals-question" data-id={step.q.id}>
+        step && <section className="fq-paper fq-quiz" data-testid="finals-question" data-id={step.q.id}>
           <div className="fq-status">
             <span>{subjects[subject]} · {unitName(step.lesson)} {!exam && step.lesson.title}</span>
+            {(!exam || subject === 'math') && !feedback && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
+              <Listen text={step.q.prompt} label="唸題" />}
             <b>{index + 1} / {round.ids.length}</b>
           </div>
           <div className="fq-track" aria-hidden>
             {round.ids.map((id, i) => <i key={id} className={i >= round.answers.length ? '' : exam ? 'sent' : round.answers[i] === lookup(id).q.answer ? 'right' : 'retry'} />)}
           </div>
-          <div className="fq-ask">
-            <Companion pose={feedback ? response === step.q.answer ? 'cheer' : 'happy' : 'think'} size="clamp(64px, 11dvh, 106px)" />
-            <h2 aria-live="polite">{step.q.prompt}</h2>
-            {(!exam || subject === 'math') && !feedback && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
-              <Listen text={step.q.prompt} label="唸題" />}
-          </div>
-          {feedback ? <div className="fq-feedback" role="status">
+          <h2 className="fq-ask" aria-live="polite"><Reading text={step.q.prompt} ask /></h2>
+          {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role="status">
             <Diagram q={step.q} />
-            <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `你答了「${response}」，再看看正解。`}</strong>
-            <b>{step.q.answer}</b>
-            <span>{step.q.why}</span>
-            {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
-            <Listen text={step.q.why} label="唸解法" />
-            <button className="adv-btn primary fq-send" data-testid="finals-next" onClick={() => {
-              setFeedback(false)
-              if (last) playSfx('reward', soundOn)
-            }}>{last ? '看成果' : '下一題'}</button>
+            <div className="fq-explain">
+              <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `你答了「${response}」，再看看正解。`}</strong>
+              <b className="fq-answer"><Reading text={step.q.answer} /></b>
+              <p className="fq-why"><Reading text={step.q.why} /></p>
+              {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
+              <Listen text={step.q.why} label="唸解法" />
+            </div>
+            <div className="fq-foot">
+              <button className="adv-btn primary fq-send" data-testid="finals-next" onClick={() => {
+                setFeedback(false)
+                if (last) playSfx('reward', soundOn)
+              }}>{last ? '看成果' : '下一題'}</button>
+            </div>
           </div> :
             <FinalsTask key={step.q.id} q={step.q} busy={busy} submit={submit} label={exam ? last ? '交卷' : '確定，下一題' : '確定答案'} />}
+          <Companion pose={feedback ? response === step.q.answer ? 'cheer' : 'happy' : 'think'} size={84} className="fq-buddy" />
         </section>}
     </main>
   )

@@ -9,6 +9,7 @@ import { useToast } from '../../hooks'
 import { Art } from '../../components/Art'
 import { useLearningSettings } from '../../learningHooks'
 import { Companion } from './Companion'
+import { Phrase } from './FinalsText'
 
 // 手寫只供對照，避免把辨識錯誤算入分數。
 function WritingGrid({ word, busy, mark }: { word: PracticeWord; busy: boolean; mark: (correct: boolean) => void }) {
@@ -38,11 +39,11 @@ function WritingGrid({ word, busy, mark }: { word: PracticeWord; busy: boolean; 
     ctx.stroke()
   }
   return <>
-    <h2>{clue}（{sound}）</h2>
-    <span>{reveal ? '看看筆畫和位置，和你寫的一樣嗎？' : clue.includes('□□') ? '兩格填相同的字，寫一次就好。' : '看注音，用手指在格子裡寫國字。'}</span>
+    <h2><Phrase text={clue} /><span className="fq-word">（{sound}）</span></h2>
+    <span className="fq-hint">{reveal ? '看看筆畫和位置，和你寫的一樣嗎？' : clue.includes('□□') ? '兩格填相同的字，寫一次就好。' : '看注音，用手指在格子裡寫國字。'}</span>
     {reveal && char === '臺' && <b>課本寫「臺」。</b>}
     {reveal && char === '牠' && <b>動物用「牠」。</b>}
-    <div className="fq-writing">
+    <div className={`fq-writing ${reveal ? '' : 'is-blank'}`}>
       <canvas width="500" height="500" ref={canvas} aria-label="手寫格"
         onPointerDown={e => draw(e, true)} onPointerMove={e => draw(e, false)}
         onLostPointerCapture={e => { if (pointer.current === e.pointerId) pointer.current = null }} />
@@ -100,11 +101,13 @@ export function Writing({ progress }: { progress: FinalsProgress }) {
         </button>
       })}
     </nav>
-    <button className="adv-btn fq-filter" disabled={busy || (!retry && !retries.length)} aria-pressed={retry}
-      onClick={() => { setWord(writingStart(progress, !retry)); setRetry(!retry); setTurn(t => t + 1) }}>
-      {retry ? '回到全部練字' : `只練「還要練」的字（${retries.length}）`}
-    </button>
-    <b>{complete ? '全部寫對了！可以再練一次' : word.unit.title} · {word.review ? '複習字' : '習寫字'}</b>
+    <div className="fq-bar">
+      <b>{complete ? '全部寫對了！可以再練一次' : word.unit.title} · {word.review ? '複習字' : '習寫字'}</b>
+      <button className={`adv-btn fq-filter ${retry || retries.length ? '' : 'is-empty'}`} disabled={busy || (!retry && !retries.length)} aria-pressed={retry}
+        onClick={() => { setWord(writingStart(progress, !retry)); setRetry(!retry); setTurn(t => t + 1) }}>
+        {retry ? '回到全部練字' : `只練「還要練」的字（${retries.length}）`}
+      </button>
+    </div>
     <WritingGrid key={word.char + turn} word={word} busy={busy} mark={mark} />
   </section>
 }
@@ -138,14 +141,14 @@ export function MatchGame() {
       playSfx('wrong', soundOn)
     }
   }
-  return <section className="fq-paper">
+  return <section className="fq-paper fq-match">
     <h2>幫果園採蘋果 {won.length} / 5</h2>
     {complete ? <>
       <Companion pose="cheer" />
       <b>五顆都採到了！</b>
       <button className="adv-btn primary" onClick={() => { setBoard(makePairs()); setWon([]) }}>再玩一次</button>
     </> : <>
-      <span aria-live="polite">{hint || (picked ? '再選右邊的答案。' : '先選左邊的算式，再找右邊的答案。')}</span>
+      <span className="fq-hint" aria-live="polite">{hint || (picked ? '再選右邊的答案。' : '先選左邊的算式，再找右邊的答案。')}</span>
       <div className="fq-pairs">
         <div>{board.questions.map(([n, text]) =>
           <button key={n} className={`adv-btn ${n === picked ? 'primary' : ''}`} aria-pressed={picked === n} disabled={won.includes(n)} onClick={() => { setPicked(n); setHint('') }}>

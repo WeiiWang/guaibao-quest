@@ -3,6 +3,7 @@ import { shuffled } from '../../../learning/rng'
 import { digital } from '../../../learning/finals/math'
 import type { CupDiagram, CupSpec, Question } from '../../../learning/finals/question'
 import { Art } from '../../components/Art'
+import { Phrase } from './FinalsText'
 import './finals-diagrams.css'
 
 function Clock({ hour, minute }: { hour: number; minute: number }) {
@@ -125,6 +126,11 @@ export function Diagram({ q }: { q: Question }) {
   )
 }
 
+export const hasDiagram = (q: Question) => !!(q.clock || q.cups || q.kind === 'setClock' || q.kind === 'scale')
+
+/** 選項大約佔幾個國字寬，數字和冒號算半個字。 */
+const widthOf = (text: string) => [...text].reduce((n, c) => n + (c < '\u0100' ? .6 : 1), 0)
+
 function optionsFor(q: Question) {
   if (q.kind === 'pick') return shuffled(q.options, Math.random)
   if (q.kind === 'scale') return [q.left, '一樣重', q.right]
@@ -153,62 +159,67 @@ export function FinalsTask({ q, busy, label, submit }: Props) {
   const minute = time % 60
   const answer = q.kind === 'setClock' ? digital(hour, minute) : q.kind === 'order' ? sentence.join('') : picked
   const ready = (q.kind !== 'setClock' || position !== null) && answer && (q.kind !== 'order' || sentence.length === options.length)
+  const widest = Math.max(0, ...options.map(widthOf))
   return (
     <>
-      {q.kind !== 'setClock' && <Diagram q={q} />}
-      {q.kind === 'setClock' ? (
-        <div className="fq-adjust">
-          <Clock hour={hour} minute={minute} />
-          <div>
-            <b>短針</b>
-            <button onClick={() => shift(-60)}>退 1 時</button>
-            <button onClick={() => shift(60)}>進 1 時</button>
-            <b>長針</b>
-            <button onClick={() => shift(-5)}>退 5 分</button>
-            <button onClick={() => shift(5)}>進 5 分</button>
+      <div className={`fq-work ${q.clock || q.cups ? 'has-side' : ''}`}>
+        {q.kind !== 'setClock' && <Diagram q={q} />}
+        {q.kind === 'setClock' ? (
+          <div className="fq-adjust">
+            <Clock hour={hour} minute={minute} />
+            <div>
+              <b>短針</b>
+              <button onClick={() => shift(-60)}>退 1 時</button>
+              <button onClick={() => shift(60)}>進 1 時</button>
+              <b>長針</b>
+              <button onClick={() => shift(-5)}>退 5 分</button>
+              <button onClick={() => shift(5)}>進 5 分</button>
+            </div>
           </div>
-        </div>
-      ) : q.kind === 'number' ? (
-        <div className="fq-numbers">
-          <output aria-label="我的答案">{picked || '？'}</output>
-          <div>
-            {'1234567890'.split('').map(n => (
-              <button key={n} onClick={() => setPicked(picked === '0' ? n : (picked + n).slice(0, 2))}>{n}</button>
+        ) : q.kind === 'number' ? (
+          <div className="fq-numbers">
+            <output aria-label="我的答案">{picked || '？'}</output>
+            <div>
+              {'1234567890'.split('').map(n => (
+                <button key={n} onClick={() => setPicked(picked === '0' ? n : (picked + n).slice(0, 2))}>{n}</button>
+              ))}
+            </div>
+            <button disabled={!picked} onClick={() => setPicked(picked.slice(0, -1))}>退一格</button>
+          </div>
+        ) : q.kind === 'order' ? (
+          <div className="fq-order">
+            <output className={sentence.length ? 'fq-order-tray' : undefined}>
+              {sentence.length ? sentence.map((part, i) => (
+                <button
+                  key={part}
+                  type="button"
+                  className="fq-order-chip"
+                  aria-label={`退回「${part}」`}
+                  title="點一下退回這張字卡"
+                  onClick={() => setSentence(prev => prev.filter((_, idx) => idx !== i))}
+                >
+                  <span><Phrase text={part} /></span>
+                  <svg className="fq-order-chip-x" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+                  </svg>
+                </button>
+              )) : '依序點選下方字卡'}
+            </output>
+            <div>{options.map(part => <button key={part} disabled={sentence.includes(part)} onClick={() => setSentence([...sentence, part])}><Phrase text={part} /></button>)}</div>
+          </div>
+        ) : (
+          <div className={`fq-options ${options.some(x => x.length > 7) ? 'is-long' : widest < 3.3 ? 'is-short' : ''}`}>
+            {options.map(opt => (
+              <button key={opt} aria-pressed={picked === opt} onClick={() => setPicked(opt)}><Phrase text={opt} /></button>
             ))}
           </div>
-          <button disabled={!picked} onClick={() => setPicked(picked.slice(0, -1))}>退一格</button>
-        </div>
-      ) : q.kind === 'order' ? (
-        <div className="fq-order">
-          <output className={sentence.length ? 'fq-order-tray' : undefined}>
-            {sentence.length ? sentence.map((part, i) => (
-              <button
-                key={part}
-                type="button"
-                className="fq-order-chip"
-                aria-label={`退回「${part}」`}
-                title="點一下退回這張字卡"
-                onClick={() => setSentence(prev => prev.filter((_, idx) => idx !== i))}
-              >
-                <span>{part}</span>
-                <svg className="fq-order-chip-x" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-                </svg>
-              </button>
-            )) : '依序點選下方字卡'}
-          </output>
-          <div>{options.map(part => <button key={part} disabled={sentence.includes(part)} onClick={() => setSentence([...sentence, part])}>{part}</button>)}</div>
-          <button disabled={!sentence.length} onClick={() => setSentence(sentence.slice(0, -1))}>退一張</button>
-        </div>
-      ) : (
-        <div className={`fq-options ${options.some(x => x.length > 7) ? 'is-long' : ''}`}>
-          {options.map(opt => (
-            <button key={opt} aria-pressed={picked === opt} onClick={() => setPicked(opt)}>{opt}</button>
-          ))}
-        </div>
-      )}
-      {q.kind === 'setClock' && position === null && <span>先按按鈕撥動指針，再確定答案。</span>}
-      <button className="adv-btn primary fq-send" disabled={!ready || busy} onClick={() => submit(answer)} data-testid="finals-submit">{label}</button>
+        )}
+        {q.kind === 'setClock' && position === null && <span className="fq-hint">先按按鈕撥動指針，再確定答案。</span>}
+      </div>
+      <div className="fq-foot">
+        {q.kind === 'order' && <button className="fq-undo" disabled={!sentence.length} onClick={() => setSentence(sentence.slice(0, -1))}>退一張</button>}
+        <button className="adv-btn primary fq-send" disabled={!ready || busy} onClick={() => submit(answer)} data-testid="finals-submit">{label}</button>
+      </div>
     </>
   )
 }
