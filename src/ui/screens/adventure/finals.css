@@ -210,3 +210,14 @@
   .fq-word-nav .adv-btn { min-height: 46px; flex: 0 0 28%; padding-inline: 4px; }
 }
 .fq-tomorrow { display: block; margin-top: 2px; }
+
+.fq-practice .fq-word-nav { width: 100%; display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; }
+.fq-practice .fq-word-nav button { display: block; padding: 7px 2px; min-height: 56px; }
+.fq-practice .fq-word-nav small { font-size: .83rem; margin-top: 2px; }
+.fq-practice .fq-filter { min-height: 44px; font-size: 1rem; padding: 6px 16px; }
+.fq-practice .fq-filter[aria-pressed=true] { --b: var(--mint-soft); }
+.fq-practice h2 { margin: 0; font-size: clamp(1.25rem, 4.9vw, 1.75rem); line-height: 1.4; }
+@media (max-width: 730px) {
+  .fq-practice .fq-word-nav { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .fq-practice .adv-actions .adv-btn { padding-inline: 14px; font-size: 1.1rem; }
+}

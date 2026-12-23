@@ -1,7 +1,9 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { getDb, deleteDb } from '../db/db'
+import { saveFinals, saveWriting } from '../db/finals'
+import { emptyProgress, lookup, plan, reviewState } from '../learning/finals/round'
+import { activeDbName, setActiveDb, getDb, deleteDb } from '../db/db'
 import { BACKUP_FORMAT, BACKUP_VERSION, createBackup, decodeValue, encodeValue, parseBackup, restoreBackup, SCHEMA_VERSION, runPendingDbDeletes, backupFileName, type BackupDeps } from './backup'
 import { ProfileManager } from './manager'
 import { Registry, RegistryDB } from './registry'
@@ -154,6 +156,53 @@ describe('驗證：沒過就不動資料', () => {
 })
 
 describe('還原', () => {
+  it('切換孩子、匯出再匯入，保留個別練字、複驗及跨日草稿，舊格式仍可練習', async () => {
+    const { a, b } = await twoChildren()
+    const prev = activeDbName()
+    const date = '2027-01-01'
+    const id = 'zh7-街'
+    try {
+      setActiveDb(a.dbName)
+      const original = { ...emptyProgress(), missed: [id] }
+      await getDb().settings.update('main', { finals: original })
+      const correction = plan('zh', 'review', original, date)
+      correction.answers = [lookup(id).q.answer]
+      await saveFinals(correction, getDb(), date)
+      const draft = plan('math', 'exam', emptyProgress(), date)
+      draft.answers = ['8']
+      await saveFinals(draft, getDb(), date)
+      const inventory = await getDb().inventory.toArray()
+      const pending = saveWriting('街', false, false)
+      setActiveDb(b.dbName)
+      await pending
+      expect((await getDb().settings.get('main'))?.finals).toBeUndefined()
+      await saveWriting('街', true, false)
+      setActiveDb(a.dbName)
+      expect(await getDb().inventory.toArray()).toEqual(inventory)
+      const first = (await getDb().settings.get('main'))!.finals!
+      expect(first.writing).toEqual({ 街: 'retry' })
+      expect(first.drafts.math?.answeredOn).toEqual([date])
+      expect(first.correctedOn).toEqual({ [id]: date })
+      const other = otherDevice()
+      const parsed = parseBackup(JSON.stringify(await createBackup('v', deps)))
+      if (!parsed.ok) throw new Error(parsed.error)
+      expect((await restoreBackup(parsed.backup, other.deps)).ok).toBe(true)
+      const [firstChild, secondChild] = await other.reg.list()
+      setActiveDb(firstChild.dbName)
+      const restored = (await getDb().settings.get('main'))!.finals!
+      expect(restored).toEqual(first)
+      expect(reviewState('zh', restored, '2027-01-02').active).toEqual([id])
+      setActiveDb(secondChild.dbName)
+      const second = (await getDb().settings.get('main'))!.finals!
+      expect(second.writing).toEqual({ 街: 'correct' })
+      expect(second.solved).toEqual([])
+      expect(second.best).toEqual({})
+      expect(second.drafts).toEqual({})
+    } finally {
+      setActiveDb(prev)
+    }
+  })
+
   it('在另一台裝置（全新名冊）還原：孩子、PIN、所有表都一樣', async () => {
     const { a, b } = await twoChildren()
     await mgr.repoFor(a.dbName).grantBonus(7, '測試加點')

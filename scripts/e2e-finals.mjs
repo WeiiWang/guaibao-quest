@@ -71,20 +71,29 @@ try {
   assert.ok(!await hasInk())
   await click('對答案')
   await shot('writing')
-  await click('下一字')
+  await click('還要練')
+  await page.getByText('一根縫衣□（ㄓㄣ）', { exact: true }).waitFor()
+  await click('回選關')
+  await by('bonus').click()
+  await page.getByText('一根縫衣□（ㄓㄣ）', { exact: true }).waitFor()
+  await click('只練「還要練」的字（1）')
+  await page.getByText('新□服（ㄧ）', { exact: true }).waitFor()
+  await click('對答案')
+  await click('我寫對了')
+  await page.getByText('一根縫衣□（ㄓㄣ）', { exact: true }).waitFor()
   await click('第 10 課')
   for (let i = 0; i < 3; i++) {
     await click('對答案')
-    await click('下一字')
+    await click('我寫對了')
   }
   await page.getByText('雪□（ㄌㄧˊ）', { exact: true }).waitFor()
   await click('對答案')
   assert.equal(await page.locator('.fq-writing > div').innerText(), '梨')
   await click('第 7 課')
-  for (const char of '衣針單臣敢街滿') {
+  for (const char of '針單臣敢街滿') {
     await click('對答案')
     assert.equal(await page.locator('.fq-writing > div').innerText(), char)
-    await click('下一字')
+    await click('我寫對了')
   }
   await page.getByText('□鴉（ㄨ）', { exact: true }).waitFor()
   await checkWidth()

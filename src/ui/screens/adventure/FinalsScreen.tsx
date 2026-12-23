@@ -213,7 +213,7 @@ export function FinalsScreen({ onBack }: { onBack: () => void }) {
     <main className="screen fq theme-butter" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}art/scene-play-orchard.jpg")` }} data-testid="finals">
       <ScreenHeader title={title} onBack={round || bonus ? leave : onBack} backLabel={round || bonus ? '回選關' : '回地圖'}
         right={<strong className="fq-counter"><Art name="ui-play-basket" size={38} />{total} / {lessons.length}</strong>} />
-      {bonus ? subject === 'zh' ? <Writing /> : <MatchGame /> :
+      {bonus ? subject === 'zh' ? <Writing progress={progress} /> : <MatchGame /> :
         !round ? <Picnic review={review} bonus={() => setBonus(true)} subject={subject} choose={choose} progress={progress} start={start} /> :
         finished ? <Summary waiting={review.waiting.length} remaining={review.active.length} round={round} start={start} leave={leave} rewards={rewards} /> :
         step && <section className="fq-paper" data-testid="finals-question" data-id={step.q.id}>

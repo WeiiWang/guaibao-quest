@@ -24,6 +24,8 @@ export interface FinalsProgress {
   missed: string[]
   /** 錯題第一次改對的本地日期，日期過後才可複驗。 */
   correctedOn?: Record<string, string>
+  writing?: Record<string, 'correct' | 'retry'>
+  writingNext?: string
   best: Partial<Record<Subject, number>>
   last?: Partial<Record<Subject, number>>
   drafts: Partial<Record<Subject, Round>>

@@ -2,15 +2,16 @@ import { useRef, useState, type PointerEvent } from 'react'
 import { shuffled } from '../../../learning/rng'
 import { playSfx } from '../../../learning/sfx'
 import { chinese } from '../../../learning/finals/chinese'
-import { writingWords, type WritingWord } from '../../../learning/finals/vocabulary'
+import { practiceWords, writingStart, type PracticeWord } from '../../../learning/finals/writing'
+import type { FinalsProgress } from '../../../learning/finals/round'
+import { saveWriting } from '../../../db/finals'
+import { useToast } from '../../hooks'
 import { Art } from '../../components/Art'
 import { useLearningSettings } from '../../learningHooks'
 import { Companion } from './Companion'
 
 // 手寫只供對照，避免把辨識錯誤算入分數。
-const words = chinese.map(unit => writingWords(unit.number))
-
-function WritingGrid({ word, next }: { word: WritingWord; next: () => void }) {
+function WritingGrid({ word, busy, mark }: { word: PracticeWord; busy: boolean; mark: (correct: boolean) => void }) {
   const { clue, char, sound } = word
   const canvas = useRef<HTMLCanvasElement>(null)
   const pointer = useRef<number | null>(null)
@@ -47,26 +48,63 @@ function WritingGrid({ word, next }: { word: WritingWord; next: () => void }) {
       <div>{reveal ? char : '？'}</div>
     </div>
     <div className="adv-actions">
-      <button className="adv-btn" onClick={() => canvas.current?.getContext('2d')?.clearRect(0, 0, 500, 500)}>重寫</button>
-      {!reveal ? <button className="adv-btn primary" onClick={() => setReveal(true)}>對答案</button> :
-        <button className="adv-btn primary" onClick={next}>下一字</button>}
+      {!reveal ? <>
+        <button className="adv-btn" onClick={() => canvas.current?.getContext('2d')?.clearRect(0, 0, 500, 500)}>重寫</button>
+        <button className="adv-btn primary" onClick={() => setReveal(true)}>對答案</button>
+      </> : <>
+        <button className="adv-btn" disabled={busy} onClick={() => mark(false)}>還要練</button>
+        <button className="adv-btn primary" disabled={busy} onClick={() => mark(true)}>我寫對了</button>
+      </>}
     </div>
   </>
 }
 
-export function Writing() {
-  const [unit, setUnit] = useState(0)
-  const [index, setIndex] = useState(0)
-  const row = words[unit]
-  return <section className="fq-paper">
+export function Writing({ progress }: { progress: FinalsProgress }) {
+  const [word, setWord] = useState(() => writingStart(progress))
+  const [retry, setRetry] = useState(false)
+  const [turn, setTurn] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const toast = useToast()
+  const status = progress.writing ?? {}
+  const retries = practiceWords.filter(w => status[w.char] === 'retry')
+  const complete = practiceWords.every(w => status[w.char] === 'correct')
+
+  async function mark(correct: boolean) {
+    if (busy) return
+    setBusy(true)
+    try {
+      const saved = await saveWriting(word.char, correct, retry)
+      const again = retry && practiceWords.some(w => saved.writing?.[w.char] === 'retry')
+      if (retry && !again) toast('還要練的字都寫對了！', 'info')
+      setRetry(again)
+      setWord(writingStart(saved, again))
+      setTurn(t => t + 1)
+    } catch {
+      toast('沒有存好，請再按一次。', 'warn')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="fq-paper fq-practice">
     <nav className="fq-word-nav" aria-label="選擇練字課次">
-      {chinese.map((u, i) => <button key={u.id} className={`adv-btn ${unit === i ? 'primary' : ''}`} onClick={() => { setUnit(i); setIndex(0) }}>第 {u.number} 課</button>)}
+      {chinese.map(u => {
+        const row = practiceWords.filter(w => w.unit === u)
+        const count = row.filter(w => status[w.char] === 'correct').length
+        return <button key={u.id} className={`adv-btn ${word.unit === u ? 'primary' : ''}`}
+          aria-label={`第 ${u.number} 課`} aria-pressed={word.unit === u}
+          disabled={busy || (retry && !row.some(w => status[w.char] === 'retry'))}
+          onClick={() => setWord(writingStart(progress, retry, u.number))}>
+          第 {u.number} 課<small>寫對 {count}／{row.length}</small>
+        </button>
+      })}
     </nav>
-    <b>{chinese[unit].title} · {index + 1} / {row.length}</b>
-    <WritingGrid key={unit + row[index].char} word={row[index]} next={() => {
-      if (index + 1 === row.length) setUnit((unit + 1) % words.length)
-      setIndex((index + 1) % row.length)
-    }} />
+    <button className="adv-btn fq-filter" disabled={busy || (!retry && !retries.length)} aria-pressed={retry}
+      onClick={() => { setWord(writingStart(progress, !retry)); setRetry(!retry); setTurn(t => t + 1) }}>
+      {retry ? '回到全部練字' : `只練「還要練」的字（${retries.length}）`}
+    </button>
+    <b>{complete ? '全部寫對了！可以再練一次' : word.unit.title} · {word.review ? '複習字' : '習寫字'}</b>
+    <WritingGrid key={word.char + turn} word={word} busy={busy} mark={mark} />
   </section>
 }
 
