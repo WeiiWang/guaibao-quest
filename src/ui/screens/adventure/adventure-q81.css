@@ -82,3 +82,8 @@
   .adv-map .screen-header .finals-entry { padding-inline: 8px 12px; font-size: 1rem; }
   .adv-map .screen-header .mat-chip { flex: 0 0 auto; }
 }
+/* 手機的標題列放了期末闖關之後折成兩行，整頁比一屏高一截：各列靠緊、頁尾留白縮小，390×844 一屏放得下 */
+@media (max-width: 480px) {
+  .adv.adv-map { gap: 6px; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .adv-map .screen-header .header-right { row-gap: 4px; }
+}

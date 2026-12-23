@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { freshApp, idb, launch, makeChecker, patchPet, BASE } from './e2e-lib.mjs'
+import { freshApp, idb, IS_WEBKIT, launch, makeChecker, patchPet, touchSender, BASE } from './e2e-lib.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const { state, check } = makeChecker()
@@ -566,6 +566,34 @@ for (const [label, vp] of [['iPad 橫', LAND], ['iPad 直', PORT], ['手機', PH
   const mapOver = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)
   check(`${label}：地圖加了入口沒有橫向溢出`, !mapOver)
   check(`${label}：無 JS 錯誤`, errors.length === 0, errors.join(' | '))
+  await ctx.close()
+}
+
+// ---------- 12b. 小手機：地圖本來就比一屏長，演故事時滑動不能捲到底下（合成的觸控在 WebKit 不會捲動，只在 Chromium 驗） ----------
+if (!IS_WEBKIT) {
+  const { ctx, page } = await storyApp(browser, { width: 360, height: 640 }, { speech: 'silent', seed: { seen: ['prologue'] }, ctxOpts: { hasTouch: true } })
+  const send = await touchSender(ctx, page)
+  const swipe = async () => {
+    await send('touchStart', [{ x: 180, y: 500 }])
+    for (let y = 480; y >= 200; y -= 20) await send('touchMove', [{ x: 180, y }])
+    await send('touchEnd', [])
+    await page.waitForTimeout(400)
+    return page.evaluate(() => scrollY)
+  }
+  await toMap(page)
+  await page.getByTestId('station-1').click()
+  await waitPage(page, 'story.huaguoshan.open.1')
+  await page.waitForTimeout(600)
+  // 點站點時可能已經把地圖捲到底，先回到頂端，滑動才有得捲
+  const before = await page.evaluate(() => (scrollTo(0, 0), scrollY))
+  const after = await swipe()
+  check('小手機：演故事時滑動不會捲動底下的地圖', after === before, `${before} → ${after}`)
+  if (await page.getByTestId('story').count()) await page.getByTestId('story-skip').click()
+  await waitNoStory(page)
+  await inStage(page)
+  await toMap(page)
+  await page.evaluate(() => scrollTo(0, 0))
+  check('小手機：故事演完，地圖照樣能捲', (await swipe()) > 0)
   await ctx.close()
 }
 

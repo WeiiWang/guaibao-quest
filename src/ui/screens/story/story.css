@@ -5,7 +5,7 @@
   position: fixed; inset: 0; z-index: 900; overflow: hidden;
   background: #10142e; color: #3a2a1a;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-  touch-action: manipulation; cursor: pointer;
+  touch-action: none; cursor: pointer; /* 底下的畫面在手機上可能比一屏長：滑動不能捲到它 */
   --cast: clamp(132px, 27dvh, 250px);
   animation: sb-in 0.5s ease-out both;
 }
@@ -58,6 +58,11 @@
 @keyframes sb-pet-in { from { transform: translateY(14%) scale(0.86); opacity: 0.2; } to { transform: none; opacity: 1; } }
 @keyframes sb-bob { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.975) translateY(1%); } }
 @keyframes sb-hop { 0%, 55%, 100% { transform: none; } 28% { transform: translateY(-9%) scaleY(1.02); } 58% { transform: scaleY(0.96); } }
+
+/* 道具：站在寵物右邊的地上，這一頁的小星往上讓開 */
+.sb-prop { position: absolute; left: 50%; bottom: 0; width: calc(var(--cast) * 0.42); height: calc(var(--cast) * 0.42); margin-left: calc(var(--cast) * 0.14); animation: sb-pet-in 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) 0.15s both; }
+.sb-prop-img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 4px 5px rgba(30, 30, 50, 0.28)); }
+.sb-cast[data-prop] .sb-star-pos { bottom: 48%; }
 
 /* 小星：位置（會飛）、漂浮、圖片（光暈）三層分開，換頁時光暈才能自己動畫 */
 .sb-star-pos { --star: calc(var(--cast) * 0.56); position: absolute; left: 50%; bottom: 34%; width: var(--star); height: var(--star); margin-left: calc(var(--cast) * 0.14); transition: margin 0.9s ease, bottom 0.9s ease; }
@@ -171,7 +176,7 @@
 .fx-confetti i { top: -5% !important; width: 12px; height: 12px; border-radius: 3px; background: var(--c); animation-name: sb-petal; animation-timing-function: linear; }
 
 @media (prefers-reduced-motion: reduce) {
-  .sb, .sb.leaving, .sb-kb, .sb-pet, .sb-pet-bob, .sb-star-float, .sb-halo, .sb-orbit, .sb-caption, .look-lit, .look-five,
+  .sb, .sb.leaving, .sb-kb, .sb-pet, .sb-prop, .sb-pet-bob, .sb-star-float, .sb-halo, .sb-orbit, .sb-caption, .look-lit, .look-five,
   .sb-star-pos.move-fall { animation: none !important; }
   .sb-layer { transition: none; }
   .sb-star-img { transition: none; }

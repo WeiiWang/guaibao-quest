@@ -23,13 +23,15 @@ export type StarLook = 'dim' | 'hint' | 'lit' | 'bright' | 'five'
 export type StarMove = 'fall' | 'rise'
 
 export interface StoryPage {
-  /** 所屬故事 */
-  story: StoryId
+  /** 所屬故事：看完記進 settings.storySeen 的 id（這裡的 StoryId，或期末闖關 journey.ts 的 finals-*） */
+  story: string
   /** 語音群組：pickLine(group, index) */
   group: string
   index: number
   /** public/art/<art>.jpg */
   art: string
+  /** 站在寵物旁邊的道具：public/art/<prop>.png（例如 food-apple） */
+  prop?: string
   pose: StoryPose | null
   look: StarLook
   move?: StarMove

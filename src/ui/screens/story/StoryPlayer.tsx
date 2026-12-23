@@ -1,11 +1,11 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { repo } from '../../../db/repo'
 import { playSound } from '../../../learning/audioEngine'
 import { forSpecies } from '../../../learning/speciesLines'
 import { cancelSpeech, say } from '../../../learning/speech'
-import { PAGE_BREATH_MS, pageCapMs, pageLine, pageReadMs, STAR_COLORS, STORIES, type StoryFx, type StoryId, type StoryPage } from '../../../learning/story'
+import { PAGE_BREATH_MS, pageCapMs, pageLine, pageReadMs, STAR_COLORS, type StoryFx, type StoryPage } from '../../../learning/story'
 import { speciesEmoji } from '../../../domain/species'
 import { Art } from '../../components/Art'
 import { useArtStatuses, useFirstArt } from '../../artProbe'
@@ -37,15 +37,14 @@ const LEAVE_MS = 380
 const tooShortToBeVoice = (text: string, elapsed: number): boolean => elapsed < text.length * 100
 
 /**
- * 動態繪本播放器：全螢幕蓋在目前畫面上，依序演 ids 這幾個故事。
+ * 動態繪本播放器：全螢幕蓋在目前畫面上，依序演 pages 這幾頁（可以跨好幾個故事）。
  * 背景 Ken Burns + 換頁交叉淡入；孩子的寵物與小星是獨立圖層；媽媽聲唸完自動翻頁，點畫面提前，右上小「跳過」。
  * 語音失敗或沒回報結束一定有上限時間（pageCapMs），不會卡住。
  * 演完或跳過就記到 settings.storySeen，呼叫 onClose。
  */
-export function StoryPlayer({ ids, onClose }: { ids: readonly StoryId[]; onClose: () => void }) {
+export function StoryPlayer({ pages, onClose }: { pages: readonly StoryPage[]; onClose: () => void }) {
   const species = useSpecies()
   const { voiceOn } = useLearningSettings()
-  const pages = useMemo(() => ids.flatMap((id) => STORIES[id]), [ids])
   const [i, setI] = useState(0)
   const [paused, setPaused] = useState(false)
   const [leaving, setLeaving] = useState(false)
@@ -85,7 +84,7 @@ export function StoryPlayer({ ids, onClose }: { ids: readonly StoryId[]; onClose
   }, [pages, finish])
 
   const skip = () => {
-    void repo.markStoriesSeen(ids)
+    void repo.markStoriesSeen([...new Set(pages.map((p) => p.story))])
     finish()
   }
 
@@ -181,8 +180,13 @@ export function StoryPlayer({ ids, onClose }: { ids: readonly StoryId[]; onClose
       <Backdrop page={page} />
       <Fx kind={page.fx} />
       <div className="sb-front">
-        <div className="sb-cast" data-testid="story-cast" data-alone={page.pose ? undefined : 'true'}>
+        <div className="sb-cast" data-testid="story-cast" data-alone={page.pose ? undefined : 'true'} data-prop={page.prop}>
           {page.pose && <StoryPet pose={page.pose} nextPose={next?.pose ?? null} />}
+          {page.prop && (
+            <div className="sb-prop" key={page.prop} data-testid="story-prop">
+              <Art name={page.prop} alt="" className="sb-prop-img" />
+            </div>
+          )}
           <div ref={starRef} className={`sb-star-pos ${page.pose ? '' : 'alone'} ${moving ? `move-${page.move}` : ''}`} key={moving ? line.key : 'still'} data-testid="story-star" data-look={page.look} data-move={page.move}>
             <div className="sb-star-float">
               <span className="sb-halo" data-look={page.look} />

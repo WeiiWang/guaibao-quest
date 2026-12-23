@@ -373,7 +373,7 @@ function Main({ childName, childId }: { childName: string; childId: string }) {
       </ErrorBoundary>
       {story.play && (
         <ErrorBoundary where="story" onHome={story.close}>
-          <StoryPlayer key={story.play.ids.join()} ids={story.play.ids} onClose={story.close} />
+          <StoryPlayer key={story.play.pages.map((p) => p.art).join()} pages={story.play.pages} onClose={story.close} />
         </ErrorBoundary>
       )}
       <ScreenTransition screenKey={screenTransitionKey(screen)} />
