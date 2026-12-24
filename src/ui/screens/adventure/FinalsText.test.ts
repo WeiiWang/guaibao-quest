@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup as render } from 'react-dom/server'
 import { expect, it } from 'vitest'
 import { lessons, lookup } from '../../../learning/finals/round'
-import { CorrectAnswer, Reading } from './FinalsText'
+import { answerText, CorrectAnswer, Reading } from './FinalsText'
 import { Diagram, FinalsTask } from './FinalsTask'
 
 it('18 題改錯字顯示劃掉的錯字和正字，改正後整句與解說一致', () => {
@@ -50,8 +50,10 @@ it('標點選項和選好的格子都有完整的名稱', () => {
   for (const id of ['zh7-10', 'zh9-practice5', 'zh12-practice5']) {
     const q = lookup(id).q
     if (q.kind !== 'pick') throw new Error(id)
+    expect(render(createElement(CorrectAnswer, { q }))).toContain(q.answer + '（' + names[q.answer] + '）')
     const task = render(createElement(FinalsTask, { q, busy: false, label: '確定', submit: () => {} }))
     for (const text of q.options) {
+      expect(answerText(text)).toBe(text + '（' + names[text] + '）')
       const label = 'aria-label="' + names[text] + '"'
       expect(task).toContain(label)
       expect(render(createElement(Reading, { text: q.prompt, fill: { text } }))).toContain(label)

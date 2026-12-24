@@ -15,7 +15,7 @@ function Clock({ hour, minute, onTurn }: { hour: number; minute: number; onTurn?
     return clockPoint((e.clientX - box.left - box.width / 2) * scale, (e.clientY - box.top - box.height / 2) * scale)
   }
   function start(e: PointerEvent<SVGSVGElement>) {
-    if (!onTurn || drag.current || !e.isPrimary || e.button !== 0) return
+    if (!onTurn || drag.current || e.button !== 0) return
     const { angle, radius } = point(e)
     if (radius < 10 || radius > 109) return
     // 拖出鐘面時，別讓瀏覽器開始反白旁邊的文字。

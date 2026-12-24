@@ -155,6 +155,12 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   body:has(.screen.fq .fq-feedback) .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .fq-paper.fq-quiz { gap: 10px; margin-top: 0; padding: 8px 14px; }
   .fq-quiz:has(.fq-feedback) .fq-status { min-height: 0; }
+  /* 保留解說的字級，讓兩步算式和標籤少占一行。 */
+  .fq-paper.fq-quiz:has(.fq-feedback) { gap: 5px; }
+  .fq-feedback .fq-explain { gap: 5px; }
+  .fq-feedback .fq-cheer { gap: 3px 8px; }
+  .fq-feedback .fq-answer { padding: 4px 8px; font-size: 1.25rem; line-height: 1.35; }
+  .fq-feedback .fq-label { font-size: 1rem; }
   /* 選過的字卡已經移到上面的格子，下面不再重複 */
   .fq-order > div button[data-placed=true] { display: none; }
   .fq-paper.fq-practice { gap: 8px; margin-top: 0; padding: 12px; }

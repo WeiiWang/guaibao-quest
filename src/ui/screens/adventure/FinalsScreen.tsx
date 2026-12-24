@@ -20,7 +20,7 @@ import type { PlayPages } from '../story/useStoryDirector'
 import { useSpeciesName } from '../../species'
 import { Companion } from './Companion'
 import { Diagram, FinalsTask, hasDiagram } from './FinalsTask'
-import { Reading, CorrectAnswer } from './FinalsText'
+import { answerText, AnswerValue, Reading, CorrectAnswer } from './FinalsText'
 import { MatchGame, Writing } from './FinalsBonus'
 import { FoodFly, type Flight } from './FinalsFly'
 import { FinalsTrail } from './FinalsTrail'
@@ -133,7 +133,7 @@ function Summary({ round, rewards, start, leave, remaining, waiting, voiceOn }: 
             <small>{unitName(lesson)} · {lesson.title}</small>
             <b className="fq-again"><Reading text={q.prompt} ask fill={{ sound: q.sound }} /></b><Diagram q={q} />
             <div className="fq-explain">
-              <span className="fq-yours">你的答案 <Reading text={round.answers[i]} /></span>
+              <span className="fq-yours">你的答案 <AnswerValue text={round.answers[i]} /></span>
               <CorrectAnswer q={q} />
               <p className="fq-why"><Reading text={q.why} /></p><Listen text={q.why} label="唸解法" />
             </div>
@@ -283,7 +283,7 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
             <Diagram q={step.q} />
             <div className="fq-explain">
               <div className="fq-cheer">
-                <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `還差一點！你的答案是「${response}」。`}</strong>
+                <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `還差一點！你的答案是「${answerText(response ?? '')}」。`}</strong>
                 {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
               </div>
               <div className="fq-cheer">

@@ -35,6 +35,18 @@ it('國語各課接在既有生字之後，數學五單元依次新增 8、8、8
   }
 })
 
+it('zh12-practice2 用「幸福快樂」辨別「辛」和「幸」', () => {
+  const q = lookup('zh12-practice2').q
+  if (q.kind !== 'pick') throw new Error(q.id)
+  // 改「住」仍留下「辛福」。把「福」改為「苦」會變成「辛苦快樂」，
+  // 要說兩種感受通常會說「辛苦又快樂」。這裡改「辛」才能組成「幸福快樂」。
+  expect(q.options).toEqual(['辛', '住', '福'])
+  expect(q.answer).toBe('辛')
+  expect(q.correction).toBe('幸')
+  expect(q.prompt).toContain('小熊一家住在森林裡，過著辛福快樂的日子。')
+  expect(q.why).toContain('過著幸福快樂的日子。')
+})
+
 it.each(zh)('$id 由句子、正詞、部首或語境判斷唯一正解', q => {
   if (q.kind !== 'pick') throw new Error(q.id)
   const unit = lookup(q.id).lesson.number

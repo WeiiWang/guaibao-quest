@@ -152,6 +152,62 @@ async function checkNoSelection(page) {
   assert.equal(await page.evaluate(() => getSelection().toString()), '', '拖指針時不能反白文字')
 }
 
+async function longFeedback() {
+  const { page, by, ctx, errors } = await practiceCase(browser, 'math6-32', { width: 390, height: 664 })
+  const answer = await page.evaluate(async () => (await import('/src/learning/finals/round.ts')).lookup('math6-32').q.answer)
+  await chooseWrongOption(page, answer)
+  await by('submit').click()
+  await by('next').waitFor()
+  const why = await page.locator('.fq-why').boundingBox()
+  const foot = await page.locator('.fq-foot').boundingBox()
+  // 8615176 在相同尺寸下有 100px 需要往下捲才讀得到。
+  assert.ok(why.y + why.height - foot.y <= 100)
+  await page.locator('.fq-why').scrollIntoViewIfNeeded()
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.waitForFunction(() => document.querySelector('.fq-why').getBoundingClientRect().bottom <= document.querySelector('.fq-foot').getBoundingClientRect().top)
+  assert.deepEqual(errors, [])
+  await ctx.close()
+}
+
+async function punctuationFeedback() {
+  const { page, ctx, by, errors } = await practiceCase(browser, 'zh9-practice5')
+  await page.getByRole('button', { name: '問號', exact: true }).click()
+  await by('submit').click()
+  await by('next').waitFor()
+  assert.match(await page.locator('.fq-cheer strong').first().innerText(), /「？（問號）」/)
+  assert.match(await page.locator('.fq-answer').innerText(), /：（冒號）/)
+  await by('next').click()
+  await by('result').waitFor()
+  assert.match(await page.locator('.fq-corrections .fq-yours').innerText(), /？（問號）/)
+  assert.match(await page.locator('.fq-corrections .fq-answer').innerText(), /：（冒號）/)
+  assert.deepEqual(errors, [])
+  await ctx.close()
+}
+
+async function dragWithThumb() {
+  const { page, ctx, by, errors } = await practiceCase(browser, 'math8-17', { width: 820, height: 1180 })
+  const face = page.locator('.fq-adjust svg')
+  const box = await face.boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const r = box.width * 80 / 220
+  const thumb = { id: 1, x: 8, y }
+  const finger = { id: 2, x, y: y - r }
+  const send = await touchSender(ctx, page)
+  await face.evaluate(el => el.addEventListener('pointerdown', e => { window.clockPrimary = e.isPrimary }, { once: true }))
+  await send('touchStart', [thumb])
+  await send('touchStart', [thumb, finger])
+  await send('touchMove', [thumb, { id: 2, x: x + r, y }])
+  await send('touchEnd', [])
+  await send.detach()
+  assert.equal(await page.evaluate(() => window.clockPrimary), false)
+  assert.equal(await face.locator('path[stroke="#c33f31"]').getAttribute('transform'), 'rotate(90)')
+  assert.ok(await by('submit').isEnabled())
+  await checkNoSelection(page)
+  assert.deepEqual(errors, [])
+  await ctx.close()
+}
+
 async function dragOutsideClock() {
   for (const viewport of [{ width: 390, height: 664 }, { width: 820, height: 1180 }]) {
     const { page, ctx, errors } = await practiceCase(browser, 'math8-17', viewport)
@@ -934,6 +990,9 @@ try {
   await blankFeedback()
   await numberBlank()
   await retryAndRepeat()
+  await longFeedback()
+  await punctuationFeedback()
+  await dragWithThumb()
   await dragOutsideClock()
   await dragClocks()
   await journey()

@@ -10,6 +10,11 @@ export function markName(text: string) {
   return names[text]
 }
 
+export function answerText(text: string) {
+  const name = markName(text)
+  return name ? `${text}（${name}）` : text
+}
+
 /** 題庫用「□」記空格，但畫出來跟國字「口」一樣，孩子會唸成「口」，所以畫面上一律換成填空格子。 */
 function Blank({ sound, text, right, widest = 1 }: Fill) {
   return <span className={`fq-blank ${text ? 'is-filled' : ''} ${right ? 'is-right' : ''}`} role="img" data-sound={sound}
@@ -36,6 +41,12 @@ export function Reading({ text, ask = false, fill }: { text: string; ask?: boole
     </span>)}</>
 }
 
+/** 問號和驚嘆號是答案本身，不能當成句尾把名稱拆到下一行。 */
+export function AnswerValue({ text }: { text: string }) {
+  const value = answerText(text)
+  return value === text ? <Reading text={text} /> : <span className="fq-word">{value}</span>
+}
+
 export function CorrectAnswer({ q }: { q: Question }) {
   return <strong className="fq-answer">
     <span className="fq-label">正確答案 </span>
@@ -43,6 +54,6 @@ export function CorrectAnswer({ q }: { q: Question }) {
       ? <span className="fq-fix" role="img" aria-label={`把「${q.answer}」改成「${q.correction}」`}>
           <s className="fq-mistake">{q.answer}</s> → <b>{q.correction}</b>
         </span>
-      : <Reading text={q.answer} />}
+      : <AnswerValue text={q.answer} />}
   </strong>
 }
