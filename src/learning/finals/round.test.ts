@@ -126,7 +126,11 @@ describe('二上期末野餐', () => {
       }
       const contextQs = qs.slice(36, 40)
       expect(contextQs.map(q => q.group)).toEqual(table.map(String))
-      for (const q of contextQs.slice(0, 3)) expect(q.prompt).toMatch(/先寫一.有幾/)
+      for (const q of contextQs.slice(0, 3)) {
+        expect(q.prompt).toMatch(/先寫一.有幾/)
+        const unitName = q.prompt.match(/一共有幾([^？]+)？/)![1]
+        expect(q.why.endsWith(`一共有 ${evalMul(q.answer)} ${unitName}。`)).toBe(true)
+      }
       expect(contextQs[3].why).toContain('先寫每')
       qs.slice(40, 52).forEach((q, i) => {
         const [, a, b, product] = q.prompt.match(/^([0-9]+) × ([0-9]+) ＝ ([0-9]+)，/)!
