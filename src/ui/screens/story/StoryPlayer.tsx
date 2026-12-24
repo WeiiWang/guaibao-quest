@@ -12,6 +12,7 @@ import { useArtStatuses, useFirstArt } from '../../artProbe'
 import { useLearningSettings } from '../../learningHooks'
 import { useSpecies } from '../../species'
 import { companionArt, type Pose } from '../adventure/Companion'
+import { NightLights } from '../adventure/Picnic'
 import './story.css'
 
 const artUrl = (art: string): string => `${import.meta.env.BASE_URL}art/${art}.jpg`
@@ -178,6 +179,7 @@ export function StoryPlayer({ pages, onClose }: { pages: readonly StoryPage[]; o
       onClick={onTap}
     >
       <Backdrop page={page} />
+      {page.story === 'finals-finale' && <NightLights />}
       <Fx kind={page.fx} />
       <div className="sb-front">
         <div className="sb-cast" data-testid="story-cast" data-alone={page.pose ? undefined : 'true'} data-prop={page.prop}>

@@ -1,7 +1,13 @@
 // pnpm dev --port 5182 --strictPort，再執行 pnpm e2e:finals
 import assert from 'node:assert/strict'
-import { freshApp, launch, openParentTab, touchSender } from './e2e-lib.mjs'
+import { freshApp as setup, launch, openParentTab, touchSender } from './e2e-lib.mjs'
 const browser = await launch()
+async function freshApp(browser, viewport, opts) {
+  const t = await setup(browser, viewport, opts)
+  await t.page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
+  await t.page.evaluate(() => window.dispatchEvent(new Event('gq-time')))
+  return t
+}
 const optionName = text => ({ '？': '問號', '。': '句號', '、': '頓號', '！': '驚嘆號', '：': '冒號' })[text] ?? text
 
 async function chooseWrongOption(page, answer) {
@@ -740,7 +746,45 @@ async function calmAndQuiet() {
   await t.ctx.close()
 }
 
+async function dailyPicnic() {
+  const t = await trip({ width: 390, height: 664 }, { seen: ['finals-intro'], done: ['zh7','zh8','zh9','zh10'] })
+  const { page, by, settings } = t
+  const start = page.getByTestId('picnic-go')
+  await t.go()
+  await page.waitForTimeout(300)
+  assert.ok(await page.locator('.fq-subjects').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
+  assert.ok(await start.evaluate(el => el.getBoundingClientRect().top >= 0))
+  await start.click()
+  await by('question').waitFor()
+  const day = '2026-12-26'
+  const parts = (await settings()).finals.picnics[day]
+  for (const [i, id] of parts.flatMap(r => r.ids).entries()) {
+    if (i === 2) {
+      await page.reload()
+      await start.waitFor()
+      assert.match(await start.innerText(), /接著做 2\/10/)
+      await start.click()
+    }
+    if (i === 5) {
+      await page.getByTestId('picnic-break').getByText('接著做數學 5 題').click()
+      await page.evaluate(async () => (await import('/src/domain/clock.ts')).shiftClock(86400000))
+    }
+    assert.equal((await t.answer(i !== 0)).id, id)
+    await by('next').click()
+  }
+  const done = page.getByTestId('picnic-done')
+  await done.waitFor()
+  assert.match(await done.innerText(), /今天答對 9 題/)
+  assert.equal(await done.locator('.fq-corrections article').count(), 1)
+  assert.deepEqual((await settings()).finals.lights, [day])
+  await done.getByText('再練別的').click()
+  assert.equal(await start.innerText(), '出發')
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 try {
+  await dailyPicnic()
   const { page, errors } = await freshApp(browser, { width: 1024, height: 768 })
   page.setDefaultTimeout(4500)
   const by = name => page.getByTestId('finals-' + name)

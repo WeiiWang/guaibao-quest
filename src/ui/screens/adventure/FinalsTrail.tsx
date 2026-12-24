@@ -115,14 +115,15 @@ export function FinalsTrail({ subject, progress, missed, walkFrom, onArrive, onS
     }
   }, [ready, walkFrom, walking, fromIndex, toIndex])
 
-  // 進畫面時整頁先回到頂端；小手機上如果現在這一站在畫面外，再捲到看得見
+  // 選關先看今天的野餐，從上一站走過來時才跟著寵物捲動。
   useEffect(() => {
+    if (!walkFrom) return
     const frame = requestAnimationFrame(() => {
       const spot = box.current?.querySelector(`[data-stop="${here}"]`)
       if (spot && spot.getBoundingClientRect().bottom > window.innerHeight) spot.scrollIntoView({ block: 'end' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [here])
+  }, [here, walkFrom])
 
   const tag = (id: string) => (id === here ? '現在' : id === next ? '下一站' : '')
   const stateOf = (id: string) => (id === here ? 'here' : id === next ? 'next' : undefined)
