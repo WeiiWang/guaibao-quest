@@ -103,3 +103,33 @@ it.each([10,7])('連續十九天，每十題答對 %i 題', correct => {
   console.log('picnic coverage',correct,JSON.stringify(coverage))
   expect(coverage.every(([,got,total]) => got === total)).toBe(true)
 })
+
+it('國語排句與閱讀輪流出現，考前十題兩半都有，優先錯題也不會連兩天同篇', () => {
+  for (const correct of [10, 7]) {
+    const rng = makeRng(37)
+    let p = emptyProgress()
+    let last: string[] = []
+    for (let i = 0; i < 18; i++) {
+      const date = new Date(Date.UTC(2026, 11, 25 + i)).toISOString().slice(0, 10)
+      const parts = picnicPlan(p, date, rng)
+      const qs = parts[0].ids.map(id => lookup(id).q)
+      const texts = qs.flatMap(q => q.passageId ? [q.passageId] : [])
+      expect(texts.length).toBeLessThanOrEqual(qs.length / 5)
+      expect(texts.some(key => last.includes(key))).toBe(false)
+      last = texts
+      for (let j = 0; j < qs.length; j += 5) {
+        const varied = qs.slice(j, j + 5).filter(q => q.kind === 'order' || q.passageId)
+        expect(varied.length).toBeGreaterThan(0)
+        if (correct === 10) expect(varied).toHaveLength(1)
+      }
+      if (correct === 10 && i < 17) expect(texts).toHaveLength(i % 2)
+      p.picnics = { ...p.picnics, [date]: parts }
+      for (const r of parts) {
+        for (const id of r.ids) {
+          r.answers.push(r.answers.length % 5 * 2 < correct ? lookup(id).q.answer : '錯')
+          p = settle(p, r, date).progress
+        }
+      }
+    }
+  }
+})
