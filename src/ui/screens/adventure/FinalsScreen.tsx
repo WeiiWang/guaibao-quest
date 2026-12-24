@@ -49,7 +49,7 @@ function guardRepeat(e: ReactMouseEvent) {
     window.removeEventListener('pointerdown', block, true)
     window.removeEventListener('click', block, true)
   }
-  function block(event: MouseEvent) {
+  const block = (event: MouseEvent) => {
     if (button.isConnected || (event.type === 'click' && !event.detail)) return
     if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > 24) return clear()
     event.preventDefault()
