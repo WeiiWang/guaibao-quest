@@ -399,7 +399,7 @@ try {
   ]) {
     const wish = 'w-' + item
     const { ctx, page, errors } = await freshApp(browser, VP, {
-      rand: 0.9, tod: 'auto', fixedTime: new Date(2026, 11, 4, hour), decor: ['decor-' + item],
+      rand: 0.9, tod: 'auto', ctxOpts: { hasTouch: true }, fixedTime: new Date(2026, 11, 4, hour), decor: ['decor-' + item],
     })
     if (item === 'bed') {
       await idb(page, db => new Promise(resolve => {
@@ -423,9 +423,11 @@ try {
     await page.locator('[data-placed=decor-' + item + ']').waitFor()
     await finish.click()
     if (action === '摸醒') {
-      await clickPet(page, 1)
+      // 寵物正在移動，等位置穩定再點就已經開始跳舞了。
+      const box = await sleeping.boundingBox()
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.6)
       // 和原版一樣，摸醒的呵欠優先於跳舞，仍要準時送卡。
-      check('手動摸醒有打呵欠', !(await sleeping.count()) && await petAttr(page, 'data-anim') === 'yawn')
+      await page.locator('[data-testid=pet][data-anim=yawn]:not([data-asleep])').waitFor({ timeout: 2000 })
     } else if (item === 'bed') {
       await sleeping.waitFor({ timeout: 3000 })
       if (action === '再進佈置') {
@@ -469,6 +471,10 @@ try {
     check('許願跳舞等到追球和彈跳都結束才演', walk >= 0 && bounce > walk && dance > bounce &&
       rows[dance].t - rows[bounce].t >= 2200, rows.filter((r, i) => i === 0 || r.anim !== rows[i - 1].anim).map(r => [r.t, r.anim]).join(' / '))
     await shot(page, 'ball')
+
+    // 追球要到第 4 秒左右才跳舞。先收到皮球卡再佈置，否則夜間重演願望會叫醒寵物。
+    await page.locator('[data-testid=memory-pop][data-card="wish:w-ball"]').waitFor({ timeout: 5000 })
+    await page.getByTestId('memory-close').click()
 
     // 擺床，晚上睡在床上
     await page.getByRole('button', { name: /佈置/ }).click()
