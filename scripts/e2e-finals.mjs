@@ -36,6 +36,43 @@ async function practiceCase(browser, id, viewport = { width: 360, height: 640 })
   return { ...t, by }
 }
 
+// 短題看卡片位置，長題、閱讀和圖表看確定鍵能否留在首屏。
+async function portraitQuestions() {
+  const issues = []
+  for (const id of ['zh7-1', 'zh7-3', 'zh7-12', 'zh10-read01-2', 'math6-24', 'math6-27', 'math8-13', 'math10-10']) {
+    const { page, by, ctx, errors } = await practiceCase(browser, id, { width: 768, height: 1024 })
+    for (const [width, height] of [[768, 1024], [820, 1180]]) {
+      await page.setViewportSize({ width, height })
+      const layout = await by('question').evaluate(async card => {
+        await document.fonts.ready
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        const rect = el => el.getBoundingClientRect()
+        const paper = rect(card)
+        const send = rect(card.querySelector('[data-testid=finals-submit]'))
+        const buttons = [...card.querySelectorAll('button')].filter(el =>
+          el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+        return {
+          font: parseFloat(getComputedStyle(card.querySelector('.fq-ask')).fontSize),
+          options: [...card.querySelectorAll('.fq-options button')].map(el => rect(el).height),
+          center: (paper.top + paper.bottom) / 2 / innerHeight,
+          gap: send.top - rect(card.querySelector('.fq-work')).bottom,
+          top: send.top, bottom: send.bottom, scrollY,
+          minButton: Math.min(...buttons.map(el => rect(el).height)),
+          overflow: document.documentElement.scrollWidth > innerWidth + 1,
+        }
+      })
+      if (layout.font < 36 || layout.options.some(h => h < 100) || layout.minButton < 48 ||
+          layout.center < .4 || layout.center > .6 || layout.gap < 0 || layout.gap > 44 ||
+          layout.scrollY !== 0 || layout.top < 0 || layout.bottom > height || layout.overflow) {
+        issues.push(`${width}×${height} ${id} ${JSON.stringify(layout)}`)
+      }
+    }
+    assert.deepEqual(errors, [])
+    await ctx.close()
+  }
+  assert.equal(issues.length, 0, ['直向題卡置中，題字至少 36px、選項至少 100px，確定鍵緊跟作答區且不用捲動', ...issues].join('\n'))
+}
+
 async function checkVerdict(page, right) {
   const state = await page.locator('.fq-cheer > strong').first().evaluate(el => {
     const icon = el.querySelector(':scope > svg')
@@ -1024,7 +1061,7 @@ async function touchSafety() {
     await t.ctx.close()
   }
 
-  for (const [width, height] of [[390, 664], [820, 1180], [1180, 820]]) {
+  for (const [width, height] of [[390, 664], [768, 1024], [820, 1180], [1180, 820]]) {
     await checkTransitions({ width, height }, opts)
   }
 }
@@ -1238,6 +1275,9 @@ async function readingRotation() {
       }
     }
     await page.locator('button.back').click()
+    // 等選關頁看見空清單，才放入下一題，避免連續兩次「還有 1 題」讀到上一題。
+    await page.evaluate(async () => (await import('/src/db/db.ts')).db.settings.update('main', { 'finals.missed': [] }))
+    await by('review').getByText('沒有錯題').waitFor()
   }
   assert.deepEqual(t.errors, [])
   await t.ctx.close()
@@ -1271,7 +1311,7 @@ async function readingReviewCount() {
     const button = by('result').getByRole('button', { name: /繼續練/ })
     if (remaining) {
       assert.equal(await button.innerText(), `繼續練錯題（還有 ${remaining} 題）`)
-      await button.click()
+      await enterAndRead(button)
     } else {
       assert.equal(await button.count(), 0)
       await page.getByText('回去選關', { exact: true }).click()
@@ -1447,6 +1487,7 @@ async function scrollHint() {
 }
 
 try {
+  await portraitQuestions()
   await readingPractice()
   await readingReviewCount()
   await readingRotation()
