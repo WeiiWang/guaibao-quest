@@ -455,9 +455,14 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
             <Diagram q={step.q} />
             <div className="fq-explain">
               <div className="fq-cheer">
-                <strong id={readingResult ? verdictId : undefined}>{response === step.q.answer
-                  ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！'
-                  : <>還差一點！你的答案是<span className={markName(response ?? '') ? 'fq-word' : undefined}>「<Phrase text={answerText(response ?? '')} />」。</span></>}</strong>
+                {response === step.q.answer
+                  ? <strong id={readingResult ? verdictId : undefined} className="fq-correct">
+                      <svg viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+                        <path d="M2 9l5 5L16 4" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                      </svg>
+                      {streak > 1 ? `連續答對 ${streak} 題！` : '答對了！'}
+                    </strong>
+                  : <strong id={readingResult ? verdictId : undefined}>還差一點！你的答案是<span className={markName(response ?? '') ? 'fq-word' : undefined}>「<Phrase text={answerText(response ?? '')} />」。</span></strong>}
                 {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
               </div>
               <div className="fq-cheer">

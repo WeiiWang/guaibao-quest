@@ -109,6 +109,10 @@
 .fq-feedback { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .fq-explain { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; text-align: left; }
 .fq-explain > strong, .fq-cheer > strong { font-size: 1.15rem; color: #854b23; }
+.fq-cheer > .fq-correct { position: relative; padding-left: 20px; color: #0f5540; }
+.fq-correct svg { position: absolute; left: 0; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; }
+/* 勾勾借用獎勵原本的 20px 留白，避免多換一行。 */
+.fq-cheer > .fq-correct + .fq-won { padding-inline: 0 8px; gap: 2px; }
 /* 答對和拿到食物、正解和「唸解法」各放同一行，手機才不會把「唸解法」擠到按鈕後面；放不下才換行 */
 .fq-cheer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .fq-explain .adv-btn { min-height: 48px; padding-inline: 18px; font-size: 1.06rem; --b: var(--sky-soft); --bd: #9cc7e4; }

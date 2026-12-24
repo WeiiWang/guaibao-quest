@@ -36,6 +36,27 @@ async function practiceCase(browser, id, viewport = { width: 360, height: 640 })
   return { ...t, by }
 }
 
+async function checkVerdict(page, right) {
+  const state = await page.locator('.fq-cheer > strong').first().evaluate(el => {
+    const icon = el.querySelector(':scope > svg')
+    const color = getComputedStyle(el).color
+    const height = () => el.parentElement.getBoundingClientRect().height
+    const after = height()
+    if (!icon) return { color, check: false }
+    const check = icon.getAttribute('aria-hidden') === 'true' && icon.getBoundingClientRect().width > 0
+    // 還原成原本的純文字，連同旁邊的食物獎勵一起量。
+    icon.remove()
+    el.classList.remove('fq-correct')
+    const before = height()
+    el.classList.add('fq-correct')
+    el.prepend(icon)
+    return { color, check, before, after }
+  })
+  assert.equal(state.color, right ? 'rgb(15, 85, 64)' : 'rgb(133, 75, 35)')
+  assert.equal(state.check, right)
+  if (right) assert.equal(state.after, state.before, '加上勾勾不改變回饋列高度')
+}
+
 async function numberBlank() {
   const { page, by, ctx, errors } = await practiceCase(browser, 'math9-31', { width: 1024, height: 768 })
   const gap = page.locator('.fq-ask .fq-blank')
@@ -474,6 +495,7 @@ async function journey() {
     })
     assert.ok(free.hit, '下一題被蓋住')
     if (won) assert.ok(free.flying)
+    await checkVerdict(page, true)
     await by('next').click()
     if (!won) assert.equal(await page.evaluate(() => document.querySelectorAll('.fq-track .right').length), i)
   }
@@ -1222,6 +1244,7 @@ async function readingFeedback() {
       await page.getByRole('button', { name: choice, exact: true }).click()
       await by('submit').click()
       await by('next').waitFor()
+      await checkVerdict(page, right)
       const visible = async () => {
         const info = await page.evaluate(() => {
           const get = selector => document.querySelector(selector)
