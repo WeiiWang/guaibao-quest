@@ -182,6 +182,18 @@ async function punctuationFeedback() {
   assert.match(await page.locator('.fq-corrections .fq-answer').innerText(), /：（冒號）/)
   assert.deepEqual(errors, [])
   await ctx.close()
+
+  // innerText 不會反映自動換行。用最長的標點名稱，確認窄螢幕上也能一行讀完。
+  const narrow = await practiceCase(browser, 'zh12-practice5')
+  await narrow.page.getByRole('button', { name: '驚嘆號', exact: true }).click()
+  await narrow.by('submit').click()
+  await narrow.by('next').waitFor()
+  const wrong = narrow.page.locator('.fq-cheer strong').getByText('「！（驚嘆號）」。', { exact: true })
+  // Chromium 會把同一行的引號和內文分成不同方框，比對它們的垂直位置。
+  const lines = await wrong.evaluate(el => new Set(Array.from(el.getClientRects(), rect => Math.round(rect.top))).size)
+  assert.equal(lines, 1)
+  assert.deepEqual(narrow.errors, [])
+  await narrow.ctx.close()
 }
 
 async function dragWithThumb() {
