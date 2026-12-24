@@ -581,6 +581,8 @@ async function examClues() {
   const results = []
   for (let i = 0; i < 19; i++) {
     const right = i % 2 === 0
+    // 前六次送出後已觀察 1 秒，後面的換題也等同位置的連點保護結束。
+    if (i > 6) await page.waitForTimeout(550)
     await t.fill(right)
     const full = i < 6
     if (full) await record()
@@ -1167,6 +1169,46 @@ async function readingPractice() {
   await t.ctx.close()
 }
 
+async function revisitReport() {
+  const { page, errors } = await freshApp(browser, { width: 390, height: 664 })
+  const q = await page.evaluate(async () => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress, plan, lookup } = await import('/src/learning/finals/round.ts')
+    const { saveFinals } = await import('/src/db/finals.ts')
+    const id = 'zh8-read01-2'
+    const p = { ...emptyProgress(), missed: [id] }
+    for (let i = 0; i < 2; i++) {
+      const r = { ...plan('zh', 'review', p, '2026-12-26'), answers: ['錯'] }
+      await saveFinals(r, db, '2026-12-26')
+      await saveFinals(r, db, '2026-12-26')
+    }
+    return lookup(id).q
+  })
+  await openParentTab(page, '本週')
+  await page.getByRole('button', { name: '期末闖關另計，前往學習報告看進度' }).click()
+  const list = page.getByTestId('finals-revisit')
+  const item = list.locator('details')
+  await list.waitFor()
+  assert.equal(await item.count(), 1)
+  assert.match(await item.locator('summary').innerText(), /2026-12-26 · 共 2 次/)
+  assert.ok(!await item.locator('.fq-answer').isVisible())
+  await item.locator('summary').click()
+  await item.locator('.fq-answer').waitFor()
+  assert.ok(await item.locator('.fr-heading h3').evaluate(el => {
+    const title = document.createRange()
+    title.selectNodeContents(el)
+    return title.getBoundingClientRect().width < parseFloat(getComputedStyle(el).fontSize) * (el.textContent.length + 1)
+  }), '篇名的詞不要被拉到左右兩邊')
+  for (const text of [q.prompt, q.answer, q.why]) assert.ok((await item.textContent()).includes(text))
+  assert.equal((await item.locator('mark').allTextContents()).join(''), q.evidence.replaceAll('……', ''))
+  for (const [width, height] of [[360, 640], [390, 664], [820, 1180], [1180, 820]]) {
+    await page.setViewportSize({ width, height })
+    assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1))
+  }
+  assert.deepEqual(errors, [])
+  await page.context().close()
+}
+
 async function scrollHint() {
   for (const width of [360, 390]) {
     const { ctx, page, by } = await practiceCase(browser, 'math6-32', { width, height: width === 360 ? 640 : 664 })
@@ -1190,6 +1232,7 @@ async function scrollHint() {
 try {
   await readingPractice()
   await scrollHint()
+  await revisitReport()
   await touchSafety()
   await homePicnic()
   await dailyPicnic()
@@ -1277,7 +1320,7 @@ try {
       for (let i = 0; i < h % 12; i++) await click('進 1 時')
       for (let i = 0; i < m / 5; i++) await click('進 5 分')
     }
-    assert.ok(await by('submit').isEnabled())
+    assert.ok(await by('submit').isEnabled(), id + ' 選答後可送出')
     if (gap) {
       // 選了就填進空格；還沒送出前看不出對錯，格子也不變寬（不會把按鈕推走）
       const text = await blank.locator('b').innerText()
@@ -1412,7 +1455,11 @@ try {
     await by(subject).click()
     assert.match(await by('exam').innerText(), /繼續挑戰/)
     await by('exam').click()
-    for (let i = 1; i < 20; i++) await answer()
+    for (let i = 1; i < 20; i++) {
+      // 下一題的選項可能正好在上一題的確定鍵下方，讓孩子有讀題時間。
+      if (i > 1) await page.waitForTimeout(550)
+      await answer()
+    }
     examSubject = undefined
     await by('result').waitFor()
     assert.match(await by('result').innerText(), subject === 'zh' ? /95 分/ : /100 分/)

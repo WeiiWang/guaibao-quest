@@ -156,6 +156,35 @@ describe('驗證：沒過就不動資料', () => {
 })
 
 describe('還原', () => {
+  it('同題並行重送只算一次，換孩子和備份還原後錯題統計各自獨立', async () => {
+    const { a, b } = await twoChildren()
+    const prev = activeDbName()
+    const day = '2026-12-26'
+    const id = 'zh8-read01-2'
+    try {
+      setActiveDb(a.dbName)
+      const p = { ...emptyProgress(), missed: [id] }
+      for (let i = 0; i < 2; i++) {
+        const r = { ...plan('zh', 'review', p, day), answers: ['錯'] }
+        await Promise.all([saveFinals(r), saveFinals(structuredClone(r))])
+      }
+      const original = (await getDb().settings.get('main'))!.finals!.mistakes!
+      expect(original[id].count).toBe(2)
+      setActiveDb(b.dbName)
+      expect((await getDb().settings.get('main'))?.finals?.mistakes).toBeUndefined()
+      const parsed = parseBackup(JSON.stringify(await createBackup('v', deps)))
+      if (!parsed.ok) throw new Error(parsed.error)
+      const other = otherDevice()
+      expect((await restoreBackup(parsed.backup, other.deps)).ok).toBe(true)
+      const [first, second] = await other.reg.list()
+      expect((await getDb(first.dbName).settings.get('main'))?.finals?.mistakes).toEqual(original)
+      expect((await getDb(second.dbName).settings.get('main'))?.finals?.mistakes).toBeUndefined()
+    } finally {
+      setActiveDb(prev)
+    }
+  })
+
+
   it('切換孩子、匯出再匯入，保留個別練字、複驗及跨日草稿，舊格式仍可練習', async () => {
     const { a, b } = await twoChildren()
     const prev = activeDbName()

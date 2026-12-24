@@ -78,3 +78,16 @@
   .lt-finals :is(td, th) { padding: 8px 4px; }
   .lt-finals th:first-child { overflow-wrap: anywhere; }
 }
+
+.lt-revisit details { margin-top: 10px; padding: 0 12px; border-radius: 14px; background: #f1f7fc; line-height: 1.6; overflow-wrap: anywhere; }
+.lt-revisit summary { padding: 10px 0; cursor: pointer; font-weight: 700; color: #234866; }
+.lt-revisit summary span { display: block; font-size: .93rem; color: #43576a; font-weight: 500; }
+.lt-revisit details p { margin: 0; padding: 8px 0; }
+.lt-revisit .fr-heading h3 { display: block; margin: 0; font-size: 1.15rem; }
+.lt-revisit .fq-answer { display: block; color: #125740; }
+.lt-revisit svg { max-width: 100%; }
+.lt-revisit :is(.fq-scale, .fq-clock, .fq-cups) { margin: 8px auto; }
+.lt-revisit .fq-clock { display: block; }
+@media (max-width: 390px) {
+  .lt-revisit .fq-scale { zoom: .78; }
+}

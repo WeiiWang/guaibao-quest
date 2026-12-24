@@ -100,7 +100,7 @@ function segment(subject: Subject, n: number, p: FinalsProgress, today: string, 
     if (indexes.length >= 2 && indexes.at(-1)! < 5) swap(ids, indexes.at(-1)!, 7)
     if (indexes.length >= 2 && indexes[0] >= 5) swap(ids, indexes[0], 2)
   }
-  return { subject, mode: 'mix', ids, answers: [] }
+  return { runId: 'picnic-' + today, subject, mode: 'mix', ids, answers: [] }
 }
 
 export function picnicPlan(p: FinalsProgress, today: string, rng: Rng = Math.random): Round[] {

@@ -12,6 +12,8 @@ export const lookup = (id: string) => byId.get(id)!
 
 export type Mode = 'lesson' | 'mix' | 'review' | 'exam'
 export interface Round {
+  /** 新回合才產生。重送同一題、續考時沿用。 */
+  runId?: string
   subject: Subject
   mode: Mode
   ids: string[]
@@ -23,6 +25,7 @@ export interface FinalsProgress {
   picnics?: Record<string, Round[]>
   lights?: string[]
   hasAnswered?: boolean
+  mistakes?: Record<string, { count: number; last: string; attempts: string[] }>
   solved: string[]
   missed: string[]
   /** 錯題第一次改對的本地日期，日期過後才可複驗。 */
@@ -127,6 +130,8 @@ export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: str
   const saved = p.drafts[subject]
   if (mode === 'exam' && saved && saved.answers.length < examSize && saved.ids.length === examSize &&
       saved.ids.every(id => byId.get(id)?.lesson.subject === subject)) return resumeExam(saved)
+  // 和抽題的亂數分開，非 HTTPS 的區網也可用。
+  const runId = crypto.getRandomValues(new Uint32Array(3)).join('-')
   const active = new Set(reviewState(subject, p, today).active)
   // 單課優先補錯題，綜合與考卷將它們和沒答對過的題目放在同一層。
   const priority = (q: Question) => {
@@ -164,12 +169,20 @@ export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: str
       const { u: paired, pair } = shuffled(pairs, rng).sort((a, b) => a.rank - b.rank)[0]
       const singles = pool.flatMap((u, i) => fromUnit(u, u === paired ? 2 : i < 2 ? 4 : 3, u === paired))
       const blocks = [...singles.map(id => [id]), pair.map(q => q.id)]
-      return { subject, mode, ids: shuffled(blocks, rng).flat(), answers: [] }
+      return { runId, subject, mode, ids: shuffled(blocks, rng).flat(), answers: [] }
     }
     const size = mode === 'exam' ? examSize : pool.length
     ids = pool.flatMap((u, i) => fromUnit(u, Math.floor(size / pool.length) + Number(i < size % pool.length)))
   }
-  return { subject, mode, ids: shuffled(ids, rng), answers: [] }
+  return { runId, subject, mode, ids: shuffled(ids, rng), answers: [] }
+}
+
+export function frequentMistakes(p: FinalsProgress) {
+  const pending = new Set([...p.missed, ...Object.keys(p.correctedOn ?? {})])
+  return Object.entries(p.mistakes ?? {})
+    .filter(([id, m]) => m.count >= 2 && pending.has(id) && byId.has(id))
+    .reverse().sort(([, a], [, b]) => b.last.localeCompare(a.last))
+    .slice(0, 5).map(([id, m]) => ({ ...lookup(id), count: m.count, last: m.last }))
 }
 
 export function settle(p: FinalsProgress, round: Round, today: string): { progress: FinalsProgress; rewards: Food[] } {
@@ -201,6 +214,8 @@ export function settle(p: FinalsProgress, round: Round, today: string): { progre
   const solved = new Set(p.solved)
   const missed = new Set(p.missed)
   const corrected = { ...p.correctedOn }
+  // 舊考卷沒有回合識別碼，續考時以原來的題序辨認同一份。
+  const runId = round.runId ?? mode + ':' + ids.join(',')
   for (let i = start; i < answers.length; i++) {
     const id = ids[i]
     if (lookup(id).q.answer === answers[i]) {
@@ -209,6 +224,19 @@ export function settle(p: FinalsProgress, round: Round, today: string): { progre
       if (missed.delete(id)) corrected[id] = day
       else if (corrected[id] && corrected[id] < day) delete corrected[id]
     } else {
+      const key = runId + '/' + i
+      const old = progress.mistakes?.[id]
+      if (old?.attempts.includes(key)) continue
+      const day = dates[i] ?? today
+      if (progress.mistakes === p.mistakes) progress.mistakes = { ...p.mistakes }
+      const records = progress.mistakes!
+      // 同日的紀錄依最後一次作答順序顯示，不存孩子選的答案。
+      delete records[id]
+      records[id] = {
+        count: (old?.count ?? 0) + 1,
+        last: old && old.last > day ? old.last : day,
+        attempts: [...(old?.attempts ?? []), key],
+      }
       delete corrected[id]
       missed.delete(id)
       missed.add(id)

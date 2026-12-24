@@ -36,7 +36,7 @@ export function saveFinals(round: Round, d: GuaibaoDB = getDb(), today = localDa
         return { progress: p, rewards: [], conflict: true }
       }
     }
-    const { progress, rewards } = settle(p, round, today)
+    const { progress, rewards } = settle(p, picnicDay && !round.runId ? { ...round, runId: 'picnic-' + picnicDay } : round, today)
     progress.hasAnswered = true
     if (picnicDay && parts) {
       const updated = parts.map(r => r.subject === round.subject ? round : r)
