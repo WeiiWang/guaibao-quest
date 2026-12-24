@@ -36,6 +36,44 @@ async function practiceCase(browser, id, viewport = { width: 360, height: 640 })
   return { ...t, by }
 }
 
+// 寵物本身也是按鈕。比完整的框，避免只測中心點而漏掉被擋的下緣。
+async function checkBuddy(card) {
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  const pet = card.querySelector('.fq-buddy')
+  if (!pet.getClientRects().length) return []
+  const problems = new Set()
+  const targets = [...card.querySelectorAll('button:not(.fq-buddy), .fq-explain')].filter(el =>
+    el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
+  for (const el of targets.filter(el => el.matches('button:enabled'))) {
+    const r = el.getBoundingClientRect()
+    const x = r.left + r.width / 2, y = r.top + r.height / 2
+    const points = [[x, y], [x, r.top + 2], [x, r.bottom - 2], [r.left + 2, y], [r.right - 2, y]]
+    if (points.some(([px, py]) => !el.contains(document.elementFromPoint(px, py)))) {
+      problems.add(`${el.textContent} 中心或邊緣點不到`)
+    }
+  }
+  const check = () => {
+    const p = pet.getBoundingClientRect()
+    for (const el of targets) {
+      const r = el.getBoundingClientRect()
+      const dx = Math.min(p.right, r.right) - Math.max(p.left, r.left)
+      const dy = Math.min(p.bottom, r.bottom) - Math.max(p.top, r.top)
+      if (dx > 0 && dy > 0) problems.add(`寵物蓋住 ${el.className || el.textContent} ${dy.toFixed(1)}px`)
+    }
+  }
+  check()
+  // 歪頭、跳起和答對歡呼的最高點都可能比靜止時高。
+  for (const animation of pet.getAnimations()) {
+    const time = animation.currentTime
+    for (const frame of animation.effect.getKeyframes()) {
+      animation.currentTime = frame.computedOffset * animation.effect.getTiming().duration
+      check()
+    }
+    animation.currentTime = time
+  }
+  return [...problems]
+}
+
 // 短題看卡片位置，長題、閱讀和圖表看確定鍵能否留在首屏。
 async function portraitQuestions() {
   const issues = []
@@ -74,11 +112,26 @@ async function portraitQuestions() {
       const minOption = layout.reading ? 100 : layout.side ? (large ? 116 : 100)
         : layout.long ? (large ? 104 : 100) : (large ? 136 : 120)
       const minOptionFont = id === 'zh7-10' ? 48 : id === 'zh7-1' ? minFont : 0
+      const blocked = await by('question').evaluate(checkBuddy)
+      if (blocked.length) issues.push(`${width}×${height} ${id} ${blocked.join('、')}`)
       if (layout.font < minFont || layout.options.some(h => h < minOption) || layout.minButton < 48 ||
           (minOptionFont && (!layout.optionFont.length || layout.optionFont.some(px => px < minOptionFont))) ||
           layout.center < .4 || layout.center > .6 || layout.gap < 0 || layout.gap > 44 ||
           layout.scrollY !== 0 || layout.top < 0 || layout.bottom > height || layout.overflow) {
         issues.push(`${width}×${height} ${id} ${JSON.stringify(layout)}`)
+      }
+    }
+    if (id === 'zh7-1' || id === 'zh7-10') {
+      if (id === 'zh7-1') {
+        await page.getByRole('button', { name: 'ㄆㄤˋ', exact: true }).click()
+        await by('submit').click()
+        await by('next').waitFor()
+      }
+      for (const [width, height] of sizes) {
+        await page.setViewportSize({ width, height })
+        if (id === 'zh7-10') await page.getByTestId('companion').evaluate(el => el.click())
+        const blocked = await by('question').evaluate(checkBuddy)
+        if (blocked.length) issues.push(`${width}×${height} ${id} ${blocked.join('、')}`)
       }
     }
     assert.deepEqual(errors, [])

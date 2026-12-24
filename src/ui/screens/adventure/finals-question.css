@@ -273,6 +273,12 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   }
   .fq-options.is-marks button { font-size: 3rem; }
 
+  /* 寵物歡呼時最高約為原高的 121%。較窄或較矮的題卡底部只剩 94px，要連跳起的空間一起留。 */
+  .fq-buddy.companion { bottom: 8px; }
+  @media (width < 780px), (height < 1024px) {
+    .fq-buddy.companion { scale: .8; }
+  }
+
   /* Safari 的工具列會吃掉可用高度。縮減留白，保留題字、選項大小和短文注音行距。 */
   @media (height < 1180px) {
     .fq-paper.fq-quiz { gap: 14px; padding: 22px; }
