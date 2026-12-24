@@ -5,7 +5,7 @@
 }
 .fr-heading { color: #225c48; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .fr-heading h3 { margin: 0; font-size: 1.45rem; flex: 1; }
-.fr-page p { margin: 0; font-size: max(20px, 1.3rem); line-height: 1.85; letter-spacing: .015em; }
+.fr-page p { margin: 0; font-size: max(20px, 1.3rem); line-height: max(2em, 46px); letter-spacing: .015em; }
 /* 同一行共用基線與色帶高度，旁注不撐高個別詞的底色。 */
 .fr-page mark {
   display: inline-block; vertical-align: baseline; color: #413221; background: transparent;
@@ -13,29 +13,36 @@
 }
 .fr-page mark::before {
   /* 相鄰詞稍微重疊，避開瀏覽器把小數座標取整後留下的細線。 */
-  content: ""; position: absolute; z-index: -1; inset: .1em -1px; background: #ffe277;
+  content: ""; position: absolute; z-index: -1; inset: .07em -1px; background: #ffe277;
 }
 .fr-page > button.adv-btn { margin-top: 10px; min-height: 44px; padding: 2px 14px; font-size: 1.06rem; --b: #fffdf5; --bd: #a1bda1; }
 .fr-word { display: inline-block; vertical-align: baseline; max-width: 100%; }
 .fr-char { white-space: nowrap; }
 .fr-char i {
-  display: inline-block; position: relative; width: 1.5em; height: 3em; vertical-align: middle;
-  color: #30516c; font-size: max(.48em, 11px); font-weight: 600; font-style: normal; letter-spacing: 0;
+  display: inline-block; position: relative; vertical-align: middle; top: -.15em;
+  margin: 0 1.05em 0 .08em; color: #214767;
+  font-size: max(.5em, 12px); font-weight: 600; font-style: normal; letter-spacing: 0;
 }
+/* 直排字母本身決定高度。從底部定位，總是對準末一個字母的右上角。 */
 .fr-char i::before {
-  content: attr(data-letters); position: absolute; inset: 0 auto 0 0;
-  writing-mode: vertical-rl; text-orientation: upright; line-height: 1; text-align: center;
+  content: attr(data-letters); display: block; writing-mode: vertical-rl; text-orientation: upright; line-height: 1;
 }
-.fr-char i::after { content: attr(data-tone); position: absolute; left: .74em; top: 1.13em; line-height: 1; }
-.fr-char i[data-tone="˙"]::before { top: .35em; }
-.fr-char i[data-tone="˙"]::after { top: -.23em; left: 0; }
+.fr-char i svg {
+  position: absolute; left: calc(100% + .12em); bottom: .55em; width: .76em; height: .64em;
+}
+.fr-char i:is([data-tone=""], [data-tone="˙"]) { margin-right: .16em; }
+.fr-char i[data-tone="˙"] { padding-top: .48em; }
+.fr-char i[data-tone="˙"]::after {
+  content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: .36em; height: .36em; border-radius: 50%; background: currentColor;
+}
 .fq-reading .fq-ask { font-size: 1.4rem; color: #1d4470; line-height: 1.65; scroll-margin-top: 16px; }
 .fq-reading .fr-choices { display: grid; grid-template-columns: minmax(0, 1fr); }
 .fq-reading .fr-short { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fq-reading .fr-choices button { min-height: 54px; padding: 6px; font-size: 1.3rem; }
 .fq-reading .fr-link.adv-btn { min-height: 44px; padding: 4px 12px; font-size: 1.05rem; --b: #fffdf5; --bd: #91bda6; }
 .fq-reading .fq-buddy.companion { display: none; }
-.fq-reading .fq-why { line-height: 1.8; }
+.fq-reading .fq-why { line-height: max(2em, 46px); }
 @media (max-width: 620px) {
   .fq-reading .fr-page { padding: 8px 10px 12px; }
   .fr-heading h3 { font-size: 1.25rem; }

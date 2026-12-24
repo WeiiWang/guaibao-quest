@@ -9,9 +9,9 @@ import { curriculum, emptyProgress, lookup, plan, settle } from './round'
 const today = '2027-01-11'
 const reading = (ids: string[]) => ids.map(id => lookup(id).q).filter(q => q.passageId)
 
-it('逐字保留定稿、每課最後兩篇各兩題，選項、錯因及每段依據都能對回原文', () => {
+it('逐字保留修訂後定稿、每課最後兩篇各兩題，選項、錯因及每段依據都能對回原文', () => {
   expect(createHash('sha256').update(JSON.stringify(Object.values(passages))).digest('hex'))
-    .toBe('67210e46e6e281cb1f29737ebe27630a40680f6365b24e185bffbf7bda389b90')
+    .toBe('2a7e5c86c86486740a3c25fc633cae1ea2d7be6d59497c0ec8ac7c7b6ab915a4')
   for (const u of curriculum.zh) {
     const ids = ['01', '02'].flatMap(n => [1, 2].map(i => u.id + '-read' + n + '-' + i))
     expect(u.questions.slice(-4).map(q => q.id)).toEqual(ids)

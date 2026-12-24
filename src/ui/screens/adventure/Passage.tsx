@@ -11,12 +11,29 @@ const sounds: Record<string, string> = {
   刷: 'ㄕㄨㄚ', 牙: 'ㄧㄚˊ', 澆: 'ㄐㄧㄠ', 院: 'ㄩㄢˋ', 需: 'ㄒㄩ', 山: 'ㄕㄢ', 坡: 'ㄆㄛ',
   累: 'ㄌㄟˋ', 滾: 'ㄍㄨㄣˇ', 猴: 'ㄏㄡˊ', 摸: 'ㄇㄛ', 已: 'ㄧˇ', 鴨: 'ㄧㄚ', 謝: 'ㄒㄧㄝˋ',
   另: 'ㄌㄧㄥˋ', 老: 'ㄌㄠˇ', 師: 'ㄕ', 窗: 'ㄔㄨㄤ', 敲: 'ㄑㄧㄠ', 戶: 'ㄏㄨˋ', 唱: 'ㄔㄤˋ',
+  端: 'ㄉㄨㄢ', 殼: 'ㄎㄜˊ', 灘: 'ㄊㄢ', 撿: 'ㄐㄧㄢˇ', 縮: 'ㄙㄨㄛ', 餓: 'ㄜˋ', 種: 'ㄓㄨㄥˋ',
   霧: 'ㄨˋ', 係: 'ㄒㄧˋ', 毯: 'ㄊㄢˇ', 越: 'ㄩㄝˋ', 躺: 'ㄊㄤˇ',
 }
 
 export function soundAt(text: string, i: number) {
   if (text[i] === '謝' && text[i - 1] === '謝') return '˙ㄒㄧㄝ'
   return sounds[text[i]]
+}
+
+// 聲調獨立畫線，避免不同字型的聲調字寬、留白和粗細影響辨識。
+const tonePaths: Record<string, string> = {
+  'ˊ': 'M2 8L10 2',
+  'ˇ': 'M1.5 2L6 8L10.5 2',
+  'ˋ': 'M2 2L10 8',
+}
+
+function Zhuyin({ sound }: { sound: string }) {
+  const tone = sound.match(/[ˋˊˇ˙]/)?.[0] ?? ''
+  return <i aria-hidden data-sound={sound} data-letters={sound.replace(tone, '')} data-tone={tone}>
+    {tonePaths[tone] && <svg viewBox="0 0 12 10" focusable="false">
+      <path d={tonePaths[tone]} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>}
+  </i>
 }
 
 // 保持原文可讀、可報讀，旁注不混進選項和儲存的答案。
@@ -35,9 +52,7 @@ export function ReadAlong({ text, evidence }: { text: string; evidence?: string 
       const chars = [...text.slice(i, end)].map((char, j) => {
         const sound = soundAt(text, i + j)
         if (!sound) return char
-        const tone = sound.match(/[ˋˊˇ˙]/)?.[0] ?? ''
-        return <span className="fr-char" key={i+j}>{char}<i aria-hidden data-sound={sound}
-          data-letters={sound.replace(tone, '')} data-tone={tone} /></span>
+        return <span className="fr-char" key={i+j}>{char}<Zhuyin sound={sound} /></span>
       })
       pieces.push(lit ? <mark key={i}>{chars}</mark> : chars)
       i = end
