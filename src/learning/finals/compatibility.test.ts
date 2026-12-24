@@ -33,11 +33,39 @@ it('填空提示和字數、起頭和字卡、注音和詞語相符', () => {
   for (const q of bank) {
     expect(q.prompt + q.why).not.toMatch(/份數|聲母|韻母|豎心旁|部件/)
     if (!q.id.startsWith('zh')) continue
-    if (q.kind === 'order' && q.prompt.startsWith('從「')) expect(q.prompt).toContain('從「' + q.parts[0] + '」開始')
+    if (q.kind === 'order' && q.prompt.startsWith('從「')) {
+      // 這兩句要指定前兩張，才能排除同樣通順的另一種語序。
+      const count = ['zh10-12', 'zh12-11'].includes(q.id) ? 2 : 1
+      expect(q.prompt.startsWith('從「' + q.parts.slice(0, count).join('') + '」開始')).toBe(true)
+    }
     if (/^[ㄅ-ㄩ]/.test(q.answer)) expect(q.prompt).toMatch(/^「[^」]+」的「.」怎麼讀？$/)
     if (!q.prompt.includes('□') || q.prompt.includes('標點')) continue
     expect(q.prompt).toContain(q.answer.length === 1 ? '哪個字' : '哪個詞')
   }
   expect(lookup('zh7-3').q.prompt).toBe('「我想買一件新□服。」該填哪個字？')
   expect(lookup('zh7-3').q.sound).toBeUndefined()
+})
+
+it('數量問題的解說最後一句有正確數量和題目問的單位', () => {
+  // 「先寫一盤有幾顆。」只是提示先寫什麼，題目問的是連加怎麼改成乘法。
+  const problems = bank.filter(q => q.id.startsWith('math') && q.prompt.includes('幾') && !q.prompt.includes('用乘法怎麼寫'))
+  expect(problems).toHaveLength(91)
+  for (const q of problems) {
+    const unit = q.prompt.match(/幾(公分|小時|分鐘|時幾分|.)/)![1]
+    const last = q.why.split('。').at(-2)!.replace(/\s/g, '')
+    if (unit === '時幾分') {
+      expect(last, q.id).toContain(q.answer.replace(/\s/g, ''))
+      continue
+    }
+    const ns = q.answer.match(/\d+/g)!.map(Number)
+    const total = q.id === 'math6-14' ? q.prompt.match(/\d+/g)!.reduce((n, x) => n + Number(x), 0)
+      : q.answer.includes('×') ? ns[0] * ns[1] : ns.at(-1)
+    expect(last, q.id).toMatch(new RegExp(`(^|[^0-9])${total}${unit}`))
+    const context = q.prompt.match(/^每(排|盒). (\d+) .[^，]*，[^\d]*(\d+) /)
+    if (q.kind === 'number' && context) {
+      const [, container, a, b] = context
+      expect(Number(total)).toBe(Number(a) * Number(b))
+      expect(q.why).toContain(`每${container} ${a} ${unit}，有 ${b} ${container}。`)
+    }
+  }
 })
