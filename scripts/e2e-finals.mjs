@@ -403,7 +403,7 @@ async function trip(viewport, { done = [], partial = {}, seen, voiceOn = true, .
     return q
   }
   const basket = async () => (await by('basket').innerText()).replace(/\s/g, '')
-  return { ctx, page, errors, by, go, story, noStory, skip, settings, answer, fill, basket }
+  return { ctx, page, errors, by, go, story, noStory, skip, settings, question, answer, fill, basket }
 }
 const at = t => t.by('walker').getAttribute('data-at')
 const noWalk = t => t.page.waitForFunction(() => !document.querySelector('[data-testid=finals-walker]').dataset.walking)
@@ -1113,7 +1113,62 @@ async function checkTransitions(viewport, opts) {
   await t.ctx.close()
 }
 
+async function readingPractice() {
+  const t = await trip({ width: 390, height: 664 }, { seen: ['finals-intro'] })
+  const { page, by } = t
+  const id = 'zh8-read01-2'
+  const source = await page.evaluate(async id => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress, lookup } = await import('/src/learning/finals/round.ts')
+    const { stories } = await import('/src/learning/finals/reading.ts')
+    await db.settings.update('main', { finals: { ...emptyProgress(), missed: [id] } })
+    return stories[lookup(id).q.passageId].passage
+  }, id)
+  await t.go()
+  assert.match(await by('zh8').innerText(), /再練 1 題/)
+  await by('review').click()
+  const article = page.locator('.fr-page')
+  const options = page.locator('.fr-choices button')
+  await article.waitFor()
+  assert.equal(await article.locator('p').textContent(), source)
+  assert.equal(await article.locator('mark').count(), 0)
+  assert.equal(await options.count(), 4)
+  await page.getByText('唸短文', { exact: true }).click()
+  await page.waitForFunction(text => window.__said.includes(text), source)
+  const q = await t.question()
+  await page.getByText('唸題', { exact: true }).click()
+  await page.waitForFunction(text => window.__said.includes(text), q.prompt)
+  const wrong = q.options.find(value => value !== q.answer)
+  for (const [width, height] of [[360,640],[390,664],[820,1180],[1180,820]]) {
+    await page.setViewportSize({ width, height })
+    const ask = page.locator('.fq-ask')
+    const a = await article.boundingBox(), b = await ask.boundingBox()
+    assert.ok(width === 1180 ? a.x + a.width <= b.x : a.y + a.height <= b.y + 1)
+    assert.ok(await article.locator('p').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20))
+    if (width !== 1180) await article.getByText('看題目').click()
+    await page.getByRole('button', { name: wrong, exact: true }).click()
+    if (width !== 1180) {
+      await page.getByText('再看短文').click()
+      assert.ok((await article.boundingBox()).y >= -1)
+      await article.getByText('看題目').click()
+    }
+    assert.equal(await page.locator('.fr-choices [aria-pressed=true]').textContent(), wrong)
+    assert.ok(await by('submit').isEnabled())
+  }
+  await by('submit').click()
+  await by('next').waitFor()
+  const highlights = async () => (await article.locator('mark').allTextContents()).join('')
+  assert.equal(await highlights(), q.evidence.replaceAll('……', ''))
+  assert.equal(await page.locator('.fq-why').textContent(), q.whyWrong[wrong] + q.why)
+  await by('next').click()
+  await by('result').waitFor()
+  assert.equal(await highlights(), q.evidence.replaceAll('……', ''))
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 try {
+  await readingPractice()
   await touchSafety()
   await homePicnic()
   await dailyPicnic()
@@ -1139,11 +1194,17 @@ try {
   const blank = page.locator('.fq-ask .fq-blank')
   const seen = new Set()
   let blanks = 0
+  let examReading = 0
   let examSubject
   let listened = false
   async function answer(wrong = false) {
     const id = await by('question').getAttribute('data-id')
     const q = await page.evaluate(async id => (await import('/src/learning/finals/round.ts')).lookup(id).q, id)
+    if (examSubject && q.passageId) {
+      examReading++
+      assert.equal(await page.locator('.fr-page mark, .fq-why').count(), 0)
+      assert.equal(await page.getByText('唸短文', { exact: true }).count(), 0)
+    }
     if (examSubject) {
       const listen = page.getByRole('button', { name: '唸題', exact: true })
       if (examSubject === 'zh' || /[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(q.prompt)) {
@@ -1346,6 +1407,7 @@ try {
     assert.ok(await by('review').isDisabled())
     if (subject === 'zh') assert.match(await by('review').innerText(), /明天再考 1 題/)
   }
+  assert.equal(examReading, 2)
   assert.ok(seen.has('setClock'), '考卷要實際撥鐘')
   assert.ok(listened, '數學考卷實際按過唸題')
   await by('zh').click()
@@ -1369,6 +1431,10 @@ try {
   await by('report').waitFor()
   assert.match(await by('report').innerText(), /寫對 24／118 字/)
   assert.equal(await by('report').locator('tbody tr').count(), 11)
+  for (const [i, total] of [24, 29, 34, 31, 29, 37].entries()) {
+    const row = page.getByTestId('report-zh' + (7 + i))
+    assert.ok((await row.locator('td').first().innerText()).endsWith('／' + total))
+  }
   for (const [subject, score] of [['zh', 95], ['math', 100]]) {
     const text = await page.getByTestId('report-finals-' + subject).innerText()
     assert.ok(text.includes('上次 ' + score + ' 分') && text.includes('最高 ' + score + ' 分'))

@@ -3,6 +3,7 @@ import { shuffled } from '../../../learning/rng'
 import { digital } from '../../../learning/finals/math'
 import type { CupDiagram, CupSpec, Question } from '../../../learning/finals/question'
 import { Art } from '../../components/Art'
+import { BackToPassage, ReadAlong } from './Passage'
 import { markName, Phrase } from './FinalsText'
 import { clockPoint, closestHand, turnHand, type Hand } from './clockHands'
 import './finals-diagrams.css'
@@ -242,15 +243,16 @@ export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
             <div>{options.map(part => <button key={part} data-placed={sentence.includes(part)} disabled={busy || sentence.includes(part)} onClick={() => setSentence([...sentence, part])}><Phrase text={part} /></button>)}</div>
           </div>
         ) : (
-          <div className={`fq-options ${options.length && options.every(x => /^[^\p{L}\p{N}]$/u.test(x)) ? 'is-short is-marks' : options.some(x => x.length > 7) ? 'is-long' : widest < 3.3 ? 'is-short' : ''}`}>
+          <div className={q.passageId ? 'fq-options fr-choices' + (widest <= 4 ? ' fr-short' : '') : `fq-options ${options.length && options.every(x => /^[^\p{L}\p{N}]$/u.test(x)) ? 'is-short is-marks' : options.some(x => x.length > 7) ? 'is-long' : widest < 3.3 ? 'is-short' : ''}`}>
             {options.map(opt => (
-              <button key={opt} disabled={busy} aria-label={markName(opt)} aria-pressed={picked === opt} onClick={() => choose(opt)}><Phrase text={opt} /></button>
+              <button key={opt} disabled={busy} aria-label={q.passageId ? opt : markName(opt)} aria-pressed={picked === opt} onClick={() => choose(opt)}>{q.passageId ? <ReadAlong text={opt} /> : <Phrase text={opt} />}</button>
             ))}
           </div>
         )}
         {q.kind === 'setClock' && <span className="fq-hint">用手指轉動指針，或按按鈕。</span>}
       </div>
       <div className="fq-foot">
+        {q.passageId && <BackToPassage />}
         {q.kind === 'order' && <button className="fq-undo" disabled={busy || !sentence.length} onClick={() => setSentence(sentence.slice(0, -1))}>退一張</button>}
         <button className="adv-btn primary fq-send" disabled={!ready || busy} onClick={() => submit(answer)} data-testid="finals-submit">{label}</button>
       </div>

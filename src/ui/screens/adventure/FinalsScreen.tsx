@@ -9,7 +9,7 @@ import { openPicnic, saveFinals } from '../../../db/finals'
 import { localDateStr } from '../../../domain/date'
 import { SHOP_ITEMS } from '../../../domain/constants'
 import { curriculum, emptyProgress, examSize, goal, lessons, lookup, reviewState, plan, separateReadings, score, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
-import type { Food, Lesson, Subject } from '../../../learning/finals/question'
+import type { Food, Lesson, Question, Subject } from '../../../learning/finals/question'
 import { doneLine, FINALE, finalePages, INTRO_ID, introPages, introSkipped, newlyDone, pagesBeforeRound, stopsDone } from '../../../learning/finals/journey'
 import { cancelSpeech, say, sayText } from '../../../learning/speech'
 import { playSfx } from '../../../learning/sfx'
@@ -24,6 +24,8 @@ import { useSpeciesName } from '../../species'
 import { Companion } from './Companion'
 import { Diagram, FinalsTask, hasDiagram } from './FinalsTask'
 import { answerText, AnswerValue, markName, Phrase, Reading, CorrectAnswer } from './FinalsText'
+import { stories } from '../../../learning/finals/reading'
+import { BackToPassage, Passage, ReadAlong, explanationText } from './Passage'
 import { MatchGame, Writing } from './FinalsBonus'
 import { FoodFly, type Flight } from './FinalsFly'
 import { FinalsTrail } from './FinalsTrail'
@@ -133,17 +135,25 @@ function Menu({ subject, choose, start, progress, bonus, review, walkFrom, onArr
   </>
 }
 
+function Explanation({ q, answer }: { q: Question; answer?: string }) {
+  return <p className="fq-why">{q.passageId
+    ? <ReadAlong text={explanationText(q, answer)} />
+    : <Reading text={q.why} />}</p>
+}
+
 function Corrections({ round }: { round: Round }) {
   return <>{round.ids.map((id, i) => {
     const { q, lesson } = lookup(id)
     if (q.answer === round.answers[i]) return null
     return <article key={i + id} className={hasDiagram(q) ? 'has-side' : ''}>
       <small>{unitName(lesson)} · {lesson.title}</small>
+      <Passage q={q} reveal />
       <b className="fq-again"><Reading text={q.prompt} ask fill={{ sound: q.sound }} /></b><Diagram q={q} />
       <div className="fq-explain">
         <span className="fq-yours">你的答案 <AnswerValue text={round.answers[i]} /></span>
         <CorrectAnswer q={q} />
-        <p className="fq-why"><Reading text={q.why} /></p><Listen text={q.why} label="唸解法" />
+        <Explanation q={q} answer={round.answers[i]} />
+        <Listen text={explanationText(q, round.answers[i])} label="唸解法" />
       </div>
     </article>
         })}</>
@@ -405,7 +415,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
         finished && picnic ? <PicnicBreak parts={picnic.parts} count={progress.lights?.length ?? 0} home={onHome} leave={leave}
           next={() => enterPicnic(picnic.day, picnic.parts)} /> :
         finished ? <Summary voiceOn={voiceOn} waiting={review.waiting.length} remaining={review.active.length} round={round} start={start} leave={leave} rewards={rewards} /> :
-        step && <section className="fq-paper fq-quiz" data-testid="finals-question" data-id={step.q.id}>
+        step && <section className={'fq-paper fq-quiz' + (step.q.passageId ? ' fq-reading' : '')} data-testid="finals-question" data-id={step.q.id}>
           <div className="fq-status">
             <span>{subjects[subject]} · {unitName(step.lesson)} {!exam && step.lesson.title}</span>
             {(!exam || subject === 'math') && !feedback && !step.q.sound && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
@@ -415,10 +425,15 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
           <div className="fq-track" aria-hidden>
             {round.ids.map((id, i) => <i key={i + id} className={i >= round.answers.length ? '' : exam ? 'sent' : round.answers[i] === lookup(id).q.answer ? 'right' : 'retry'} />)}
           </div>
-          <h2 className="fq-ask" aria-live="polite"><Reading text={step.q.prompt} ask fill={{
-            sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : step.q.kind === 'number' ? 2 : 1,
-            text: feedback ? step.q.answer : draft?.id === step.q.id && draft.index === index ? draft.text : undefined,
-          }} /></h2>
+          {step.q.passageId && <Passage q={step.q} reveal={feedback} jumpToQuestion>
+            {!exam && <Listen text={stories[step.q.passageId].passage} label="唸短文" />}
+          </Passage>}
+          <h2 className="fq-ask" tabIndex={step.q.passageId ? -1 : undefined} aria-live="polite">
+            {step.q.passageId ? <ReadAlong text={step.q.prompt} /> : <Reading text={step.q.prompt} ask fill={{
+              sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : step.q.kind === 'number' ? 2 : 1,
+              text: feedback ? step.q.answer : draft?.id === step.q.id && draft.index === index ? draft.text : undefined,
+            }} />}
+          </h2>
           {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role="status">
             <Diagram q={step.q} />
             <div className="fq-explain">
@@ -430,12 +445,13 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
               </div>
               <div className="fq-cheer">
                 <CorrectAnswer q={step.q} />
-                <Listen text={step.q.why} label="唸解法" />
+                <Listen text={explanationText(step.q, response)} label="唸解法" />
               </div>
-              <p className="fq-why"><Reading text={step.q.why} /></p>
+              <Explanation q={step.q} answer={response} />
               {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
             </div>
             <div className="fq-foot">
+              {step.q.passageId && <BackToPassage />}
               <FeedbackNext label={last ? picnic && currentPart(picnic.parts) !== -1 ? '下一步' : '看成果' : '下一題'} onNext={() => {
                 setFeedback(false)
                 if (last) playSfx('reward', soundOn)
