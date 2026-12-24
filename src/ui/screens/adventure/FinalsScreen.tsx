@@ -1,5 +1,5 @@
 import { MoreBelow } from './MoreBelow'
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { repo } from '../../../db/repo'
@@ -262,8 +262,22 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
   const index = (round?.answers.length ?? 0) - Number(feedback)
   const finished = round && index === round.ids.length
   const exam = round?.mode === 'exam'
+  const readingHeading = useRef<HTMLHeadingElement>(null)
+  const verdictId = useId()
+  const answerId = useId()
+  useLayoutEffect(() => {
+    const heading = readingHeading.current
+    if (!feedback || !heading) return
+    // 上下排超出一頁才移到題目，保留完整的左右排和放得下的直向版面。
+    const card = heading.closest('.fq-reading')!
+    const stacked = card.querySelector('.fr-page')!.getBoundingClientRect().bottom <= heading.getBoundingClientRect().top
+    heading.focus({ preventScroll: true })
+    if (stacked && card.getBoundingClientRect().bottom + window.scrollY > window.innerHeight) {
+      heading.scrollIntoView({ block: 'start' })
+    } else window.scrollTo(0, 0)
+  }, [feedback])
   useEffect(() => {
-    window.scrollTo(0, 0)
+    if (!feedback || !readingHeading.current) window.scrollTo(0, 0)
     return cancelSpeech
   }, [index, feedback, round?.mode, bonus])
   const [opening, setOpening] = useState(homeEntry === 'start')
@@ -397,6 +411,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
     }
   }
   const step = round && !finished ? lookup(round.ids[index]) : null
+  const readingResult = feedback && !!step?.q.passageId
   const response = round?.answers[index]
   const last = round && index === round.ids.length - 1
   const total = stopsDone(progress)
@@ -429,23 +444,24 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
           {step.q.passageId && <Passage q={step.q} reveal={feedback} jumpToQuestion>
             {!exam && <Listen text={stories[step.q.passageId].passage} label="唸短文" />}
           </Passage>}
-          <h2 className="fq-ask" tabIndex={step.q.passageId ? -1 : undefined} aria-live="polite">
+          <h2 className="fq-ask" ref={step.q.passageId ? readingHeading : null} tabIndex={step.q.passageId ? -1 : undefined}
+            aria-live={readingResult ? undefined : 'polite'} aria-describedby={readingResult ? verdictId + ' ' + answerId : undefined}>
             {step.q.passageId ? <ReadAlong text={step.q.prompt} /> : <Reading text={step.q.prompt} ask fill={{
               sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : step.q.kind === 'number' ? 2 : 1,
               text: feedback ? step.q.answer : draft?.id === step.q.id && draft.index === index ? draft.text : undefined,
             }} />}
           </h2>
-          {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role="status">
+          {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role={readingResult ? undefined : 'status'}>
             <Diagram q={step.q} />
             <div className="fq-explain">
               <div className="fq-cheer">
-                <strong>{response === step.q.answer
+                <strong id={readingResult ? verdictId : undefined}>{response === step.q.answer
                   ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！'
                   : <>還差一點！你的答案是<span className={markName(response ?? '') ? 'fq-word' : undefined}>「<Phrase text={answerText(response ?? '')} />」。</span></>}</strong>
                 {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
               </div>
               <div className="fq-cheer">
-                <CorrectAnswer q={step.q} />
+                <CorrectAnswer q={step.q} id={readingResult ? answerId : undefined} />
                 <Listen text={explanationText(step.q, response)} label="唸解法" />
               </div>
               <Explanation q={step.q} answer={response} />

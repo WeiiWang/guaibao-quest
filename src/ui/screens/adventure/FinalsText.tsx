@@ -47,8 +47,8 @@ export function AnswerValue({ text }: { text: string }) {
   return value === text ? <Reading text={text} /> : <span className="fq-word">{value}</span>
 }
 
-export function CorrectAnswer({ q }: { q: Question }) {
-  return <strong className="fq-answer">
+export function CorrectAnswer({ q, id }: { q: Question; id?: string }) {
+  return <strong className="fq-answer" id={id}>
     <span className="fq-label">正確答案 </span>
     {q.correction
       ? <span className="fq-fix" role="img" aria-label={`把「${q.answer}」改成「${q.correction}」`}>

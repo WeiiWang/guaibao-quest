@@ -6,7 +6,15 @@
 .fr-heading { color: #225c48; display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .fr-heading h3 { margin: 0; font-size: 1.45rem; flex: 1; }
 .fr-page p { margin: 0; font-size: max(20px, 1.3rem); line-height: 1.85; letter-spacing: .015em; }
-.fr-page mark { background: #ffe277; color: #413221; border-radius: 4px; }
+/* 同一行共用基線與色帶高度，旁注不撐高個別詞的底色。 */
+.fr-page mark {
+  display: inline-block; vertical-align: baseline; color: #413221; background: transparent;
+  position: relative; isolation: isolate;
+}
+.fr-page mark::before {
+  /* 相鄰詞稍微重疊，避開瀏覽器把小數座標取整後留下的細線。 */
+  content: ""; position: absolute; z-index: -1; inset: .1em -1px; background: #ffe277;
+}
 .fr-page > button.adv-btn { margin-top: 10px; min-height: 44px; padding: 2px 14px; font-size: 1.06rem; --b: #fffdf5; --bd: #a1bda1; }
 .fr-word { display: inline-block; vertical-align: baseline; max-width: 100%; }
 .fr-char { white-space: nowrap; }
@@ -59,9 +67,10 @@
   .fq-reading .adv-btn.fr-link { display: none; }
 }
 @media (max-width: 620px) {
-  .fq-reading .fq-foot::after {
-    content: ""; position: absolute; z-index: -1; top: calc(100% - 1px);
-    width: 100%; height: var(--card-end); background: #fffdf5;
-    box-shadow: 0 var(--foot-edge) #fffdf5;
+  /* 捲動中遮住按鈕下方的選項，捲到底時沿卡片圓角裁掉底色。 */
+  .fq-quiz.fq-reading { overflow: clip; }
+  .fq .fq-paper.fq-quiz.fq-reading .fq-foot {
+    background: #fffdf5;
+    box-shadow: 0 calc(var(--card-end) + var(--foot-edge)) 0 1px #fffdf5;
   }
 }

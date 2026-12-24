@@ -1209,6 +1209,54 @@ async function revisitReport() {
   await page.context().close()
 }
 
+async function readingFeedback() {
+  const id = 'zh8-read01-2'
+  for (const [width, height] of [[360, 640], [390, 664], [820, 1180], [1180, 820], [768, 820]]) {
+    for (const right of [false, true]) {
+      const { ctx, page, by, errors } = await practiceCase(browser, id, { width, height })
+      const q = await page.evaluate(async id => (await import('/src/learning/finals/round.ts')).lookup(id).q, id)
+      const article = page.locator('.fr-page')
+      const stacked = width !== 1180
+      if (stacked) await article.getByText('看題目').click()
+      const choice = right ? q.answer : q.options.find(value => value !== q.answer)
+      await page.getByRole('button', { name: choice, exact: true }).click()
+      await by('submit').click()
+      await by('next').waitFor()
+      const visible = async () => {
+        const info = await page.evaluate(() => {
+          const get = selector => document.querySelector(selector)
+          const bottom = Math.min(innerHeight, get('.fq-foot').getBoundingClientRect().top)
+          const bounds = ['.fq-ask', '.fq-cheer:first-child strong', '.fq-answer'].map(selector => {
+            const { top, bottom, height } = get(selector).getBoundingClientRect()
+            return { top, bottom, height }
+          })
+          const ask = get('.fq-ask')
+          const description = ask.getAttribute('aria-describedby')?.split(' ').map(id => document.getElementById(id)?.textContent)
+          return { bounds, bottom, focus: ask === document.activeElement, description, scrollY }
+        })
+        assert.ok(info.bounds.every(r => r.height > 0 && r.top >= 0 && r.bottom <= info.bottom + 1),
+          JSON.stringify({ width, height, right, info }))
+        assert.ok(info.focus)
+        assert.ok(info.description[0].startsWith(right ? '答對了' : '還差一點'))
+        assert.equal(info.description[1].replace(/\s/g, ''), '正確答案' + q.answer)
+        return info.scrollY
+      }
+      const y = await visible()
+      if (width === 1180 || width === 820) assert.equal(y, 0)
+      if (width <= 390) assert.ok(y > 0)
+      if (stacked) {
+        await page.getByText('再看短文', { exact: true }).click()
+        assert.ok((await article.boundingBox()).y >= -1)
+        assert.equal((await article.locator('mark').allTextContents()).join(''), q.evidence.replaceAll('……', ''))
+        await article.getByText('看解法').click()
+        await visible()
+      }
+      assert.deepEqual(errors, [])
+      await ctx.close()
+    }
+  }
+}
+
 async function scrollHint() {
   for (const width of [360, 390]) {
     const { ctx, page, by } = await practiceCase(browser, 'math6-32', { width, height: width === 360 ? 640 : 664 })
@@ -1231,6 +1279,7 @@ async function scrollHint() {
 
 try {
   await readingPractice()
+  await readingFeedback()
   await scrollHint()
   await revisitReport()
   await touchSafety()
