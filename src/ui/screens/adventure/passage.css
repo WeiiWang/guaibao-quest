@@ -20,6 +20,7 @@
 .fr-char { white-space: nowrap; }
 .fr-char i {
   display: inline-block; position: relative; vertical-align: middle; top: -.15em;
+  width: 1em; /* iOS Safari 可能把直排字母的自動寬度算成 0。 */
   margin: 0 1.05em 0 .08em; color: #214767;
   font-size: max(.5em, 12px); font-weight: 600; font-style: normal; letter-spacing: 0;
 }

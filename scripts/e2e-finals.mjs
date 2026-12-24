@@ -1173,6 +1173,32 @@ async function readingLinks(page, expected) {
   return last.overflow
 }
 
+async function checkZhuyinWidth(page) {
+  const sizes = await page.locator('.fq-reading .fr-char i').evaluateAll(notes => {
+    const measured = notes.map(el => ({
+      sound: el.dataset.sound, em: parseFloat(getComputedStyle(el).fontSize),
+      width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height,
+      letters: el.dataset.letters.length,
+    }))
+    // 桌面瀏覽器會從直排字母推算寬度，iOS Safari 卻可能算成 0。
+    // 暫時移除字母，確認每個旁注本身就有預留一個字寬。
+    const style = document.createElement('style')
+    style.textContent = '.fq-reading .fr-char i::before { content: none !important }'
+    document.head.append(style)
+    try {
+      return measured.map((size, i) => ({ ...size, emptyWidth: notes[i].getBoundingClientRect().width }))
+    } finally {
+      style.remove()
+    }
+  })
+  assert.ok(sizes.length > 0, '短文應有旁注')
+  for (const s of sizes) {
+    assert.ok(s.width > 0 && Math.abs(s.width - s.em) < 0.5, JSON.stringify(s))
+    assert.equal(s.emptyWidth, s.width, '旁注不能靠字母撐寬 ' + JSON.stringify(s))
+    assert.ok(s.height >= s.letters * s.em - 1, JSON.stringify(s))
+  }
+}
+
 async function readingRotation() {
   const t = await trip({ width: 820, height: 1180 }, { seen: ['finals-intro'] })
   const { page, by } = t
@@ -1197,6 +1223,7 @@ async function readingRotation() {
       for (const [width, height, overflow] of [[820,1180,false],[1180,820,false],[390,664,true],[360,640,true],[820,1180,false]]) {
         await page.setViewportSize({ width, height })
         await readingLinks(page, overflow)
+        await checkZhuyinWidth(page)
       }
       if (q === questions[0]) {
         // 字型改變造成重排，沒有 resize 事件。還原後須再次隱藏。
