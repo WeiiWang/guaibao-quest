@@ -376,9 +376,45 @@ try {
     await ctx.close()
   }
 
+  // 願望就緒的同時餵食，不能在咀嚼中送出被忽略的跳舞指令。
+  {
+    const { ctx, page } = await freshApp(browser, VP, { rand: 0.9, decor: ['decor-ball'] })
+    await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
+    await page.getByTestId('wish-bubble').waitFor()
+    await page.getByRole('button', { name: /佈置/ }).click()
+    await page.locator('[data-dock-item=decor-ball]').click()
+    await page.locator('[data-placed=decor-ball]').waitFor()
+    await page.getByRole('button', { name: /完成/ }).click()
+    await page.locator('[data-dock-item=banana]').click()
+    const rows = await sample(page, 5000, 50)
+    const gulp = firstIdx(rows, r => r.phase === 'gulp')
+    check('先吞下食物再跳許願舞', gulp >= 0 && firstIdx(rows, r => r.anim === 'dance') > gulp)
+    await ctx.close()
+  }
+
+  // 尚未送卡就重新進入夜間房間時，等待醒來，不能用許願指令把寵物叫醒。
+  {
+    const { ctx, page } = await freshApp(browser, VP, { rand: 0.9, decor: ['decor-ball'], tod: 'night' })
+    await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
+    await page.getByTestId('wish-bubble').waitFor()
+    await page.getByRole('button', { name: /佈置/ }).click()
+    await page.locator('[data-dock-item=decor-ball]').click()
+    await page.locator('[data-placed=decor-ball]').waitFor()
+    await page.getByRole('button', { name: /完成/ }).click()
+    const sleeping = await sample(page, 1600, 60)
+    check('夜裡保留願望，不叫醒寵物', sleeping.every(r => r.asleep === 'true' && r.anim !== 'dance'))
+    await pmSetTod(page, 'day')
+    const morning = await sample(page, 5000, 60)
+    check('早上再演許願舞並送回憶卡', has(morning, r => r.anim === 'dance') &&
+      await page.locator('[data-testid=memory-pop][data-card="wish:w-ball"]').count() === 1)
+    await ctx.close()
+  }
+
   // ---------- 12) 玩具球 + 床：追球、睡在床上 ----------
   {
     const { ctx, page } = await freshApp(browser, VP, { rand: 0.9, decor: ['decor-ball', 'decor-bed'] })
+    await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
+    await page.getByTestId('wish-bubble').waitFor()
     await page.getByRole('button', { name: /佈置/ }).click()
     const pet = await center(page, '[data-testid=pet]')
     const ball = await center(page, '[data-dock-item=decor-ball]')
@@ -387,6 +423,11 @@ try {
     const rows = await sample(page, 7000, 80)
     check('把球放到阿悟附近：阿悟跑去追球', has(rows, (r) => r.anim === 'walk'))
     check('追球：彈跳、球跟著動', has(rows, (r) => r.anim === 'bounce'))
+    const walk = firstIdx(rows, r => r.anim === 'walk')
+    const bounce = firstIdx(rows, r => r.anim === 'bounce')
+    const dance = firstIdx(rows, r => r.anim === 'dance')
+    check('許願跳舞等到追球和彈跳都結束才演', walk >= 0 && bounce > walk && dance > bounce &&
+      rows[dance].t - rows[bounce].t >= 2200, rows.filter((r, i) => i === 0 || r.anim !== rows[i - 1].anim).map(r => [r.t, r.anim]).join(' / '))
     await shot(page, 'ball')
 
     // 擺床，晚上睡在床上

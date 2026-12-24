@@ -77,6 +77,7 @@ interface Props {
   guest?: GuestView | null
   /** v7.4 K2：阿悟現在的小願望泡泡（沒給 = 沒有） */
   wish?: WishView | null
+  wishBlocked?: { current: () => boolean }
   /** v8：首頁現在引導要指的是食物（有食物而且飽足偏低，或新手剛拿到第一份食物）；只有這時那一個食物會發光 */
   guideFood?: boolean
   /** v8.1：現在的節慶掛飾與第一次的小演出（沒給 = 沒有節慶） */
@@ -123,7 +124,7 @@ const toRect = (r: DOMRect): Rect => ({ left: r.left, top: r.top, right: r.right
 /** 由 id 算一個固定的小數，讓每坨便便的位置、蒼蠅有點不同 */
 const hashOf = (id: string) => [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7)
 
-export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShown, initialEdit, goShop, goWorkshop, decorQty, childName = '', favoriteFoodId = null, gifts, perform, guest = null, wish = null, guideFood = false, festival = null }: Props) {
+export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShown, initialEdit, goShop, goWorkshop, decorQty, childName = '', favoriteFoodId = null, gifts, perform, guest = null, wish = null, wishBlocked, guideFood = false, festival = null }: Props) {
   const toast = useToast()
   const celebrate = useCelebrate()
   const { soundOn, voiceOn } = useLearningSettings()
@@ -156,7 +157,12 @@ export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShow
   const pressTimer = useRef<number | undefined>(undefined)
   const pressCleanup = useRef<(() => void) | null>(null)
   const longFired = useRef(false)
-  const ballPending = useRef(false)
+  const [ballPending, setBallPending] = useState(false)
+  const pendingActions = useRef(0)
+  async function savingAction<T>(action: Promise<T>) {
+    pendingActions.current++
+    try { return await action } finally { pendingActions.current-- }
+  }
   const press = useRef<Press | null>(null)
   const pointer = useRef({ x: 0, y: 0 })
   const bgDrag = useRef<{ id: number; sx: number; sl: number; moved: boolean } | null>(null)
@@ -255,7 +261,7 @@ export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShow
     }
     dismissHint()
     const stage = pet.stage
-    const r = await repo.feedPet(foodId)
+    const r = await savingAction(repo.feedPet(foodId))
     if (!r.ok) {
       if (r.reason === 'capped') {
         // 今天的成長到上限了：食物沒有被扣；阿悟搖頭說「肚子撐撐的，明天再吃好不好？」，食物彈回（拖的飛回去、點的抖一下）
@@ -680,7 +686,7 @@ export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShow
 
   /** 把玩具球放到阿悟附近：離開佈置模式後，阿悟會跑去追球 */
   const noteBall = (itemId: string, x: number) => {
-    if (baseIdOf(itemId) === 'decor-ball' && Math.abs(x - life.petXRef.current) < 0.2) ballPending.current = true
+    if (baseIdOf(itemId) === 'decor-ball' && Math.abs(x - life.petXRef.current) < 0.2) setBallPending(true)
   }
 
   const finishPress = async (p: Press, fx: number, fy: number, cancelled: boolean) => {
@@ -713,7 +719,7 @@ export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShow
       else flyBack(p.itemId, 'food', fx, fy)
     } else if (p.kind === 'new') {
       if (ev.preview) {
-        const r = await repo.placeNewDecor(p.itemId, ev.preview.x, ev.preview.y)
+        const r = await savingAction(repo.placeNewDecor(p.itemId, ev.preview.x, ev.preview.y))
         if (r.ok) {
           setSelected(r.key)
           noteBall(p.itemId, ev.preview.x)
@@ -725,7 +731,7 @@ export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShow
         await repo.removeDecor(p.itemId)
         setSelected(null)
       } else if (ev.preview) {
-        await repo.moveDecor(p.itemId, ev.preview.x, ev.preview.y)
+        await savingAction(repo.moveDecor(p.itemId, ev.preview.x, ev.preview.y))
         noteBall(p.itemId, ev.preview.x)
       }
     }
@@ -854,11 +860,24 @@ export function RoomView({ pet, now, foods, ownedDecor, placements, feedHintShow
 
   const flyItem = fly ? (foods.find((f) => f.item.id === fly.itemId)?.item ?? itemById.get(baseIdOf(fly.itemId))) : undefined
 
+  // 等放球存好、離開佈置，兩件事不論先後都能追球。
+  const playBall = life.playBall
+  useEffect(() => {
+    if (edit || !ballPending) return
+    const timer = window.setTimeout(() => {
+      playBall()
+      setBallPending(false)
+    }, 700)
+    return () => window.clearTimeout(timer)
+  }, [edit, ballPending, playBall])
+
+  useLayoutEffect(() => {
+    if (!wishBlocked) return
+    wishBlocked.current = () => edit || ballPending || !!press.current || pendingActions.current > 0 || life.busyForWish()
+    return () => { wishBlocked.current = () => false }
+  })
+
   const toggleEdit = () => {
-    if (edit && ballPending.current) {
-      ballPending.current = false
-      life.later(() => life.playBall(), 700)
-    }
     setEdit((v) => !v)
     setSelected(null)
   }

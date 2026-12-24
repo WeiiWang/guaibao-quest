@@ -49,7 +49,7 @@ interface Params {
  * - 每天第一次進首頁（跨日也算）：決定今天的訪客、決定現在的願望
  * - 願望的家具擺進房間、離開佈置模式後：阿悟演一段、說一句、送回憶卡、輪到下一個
  */
-export function usePlay74({ pet, settings, placements, now, go, quiet = false }: Params): { roomProps: { guest: GuestView | null; wish: WishView | null }; overlay: ReactNode; editing: boolean } {
+export function usePlay74({ pet, settings, placements, now, go, quiet = false }: Params): { roomProps: { guest: GuestView | null; wish: WishView | null; wishBlocked: { current: () => boolean } }; overlay: ReactNode; editing: boolean } {
   const today = localDateStr(now)
   const ready = !!pet && !!settings
   const { voiceOn, soundOn } = learningSettingsOf(settings)
@@ -118,6 +118,7 @@ export function usePlay74({ pet, settings, placements, now, go, quiet = false }:
   }, [wishDef, fulfilled, editing, stage, hold, said, ready, voiceOn, quiet])
 
   // 願望實現：家具擺好、離開佈置模式後，阿悟演一段、說話；過一會兒回憶卡跳出來、輪到下一個願望
+  const wishBlocked = useRef(() => false)
   const running = useRef<string | null>(null)
   useEffect(() => {
     if (!wishDef || !fulfilled || editing || !ready) return
@@ -125,22 +126,28 @@ export function usePlay74({ pet, settings, placements, now, go, quiet = false }:
     if (running.current === id) return
     running.current = id
     let completed = false
-    const t0 = window.setTimeout(() => {
-      sendPetCommand(wishDef.act)
-      playSfx('reward', soundOn)
-      say(wishDoneKey(id), wishDef.doneLine, { enabled: voiceOn })
-    }, 500)
-    const t1 = window.setTimeout(async () => {
+    const finish = async () => {
       if (wishDef.act === 'sleep') sendPetCommand('wake')
       completed = true
       await repo.completeWish(id, clockNow())
       setHold(true)
       window.clearTimeout(holdTimer.current)
       holdTimer.current = window.setTimeout(() => setHold(false), WISH_NEXT_GAP_MS)
-    }, WISH_SCENE_MS)
+    }
+    // 先讓孩子玩完，真正開始演才計算送回憶卡的時間。
+    const start = () => {
+      if (wishBlocked.current()) {
+        timer = window.setTimeout(start, 100)
+        return
+      }
+      sendPetCommand(wishDef.act)
+      playSfx('reward', soundOn)
+      say(wishDoneKey(id), wishDef.doneLine, { enabled: voiceOn })
+      timer = window.setTimeout(finish, WISH_SCENE_MS - 500)
+    }
+    let timer = window.setTimeout(start, 500)
     return () => {
-      window.clearTimeout(t0)
-      window.clearTimeout(t1)
+      window.clearTimeout(timer)
       if (!completed && running.current === id) running.current = null
     }
   }, [wishDef, fulfilled, editing, ready, soundOn, voiceOn])
@@ -177,5 +184,5 @@ export function usePlay74({ pet, settings, placements, now, go, quiet = false }:
       />
     ) : null
 
-  return { roomProps: { guest, wish }, overlay, editing }
+  return { roomProps: { guest, wish, wishBlocked }, overlay, editing }
 }

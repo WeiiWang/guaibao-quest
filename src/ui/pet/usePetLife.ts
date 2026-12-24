@@ -666,6 +666,10 @@ export function usePetLife(p: PetLifeParams) {
     refuseCapped,
     thanks,
     playBall,
+    busyForWish: () => {
+      const scene = sceneRef.current?.scene
+      return asleepRef.current || scene?.id === 'ballPlay' || scene?.kind === 'eat'
+    },
     cancelIdle,
     runCommand,
     performTrick,
