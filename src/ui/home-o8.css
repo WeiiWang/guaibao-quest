@@ -151,3 +151,13 @@
   .home .main-nav[data-picnic] .o8-sub { grid-column: span 2; }
   .home .main-nav .candy.o8-picnic { font-size: 1.18rem; }
 }
+
+/* 兩個入口都留出標題上緣，尤其是手機的兩行文字。 */
+.home .main-nav[data-picnic] :is(.o8-primary,.o8-picnic)::before { content: none; }
+@media (max-width: 560px) {
+  .home .main-nav[data-picnic] .candy:is(.o8-primary,.o8-picnic) {
+    min-height: 86px; padding-block: 9px; line-height: 1.2;
+  }
+  .home .main-nav[data-picnic] .o8-primary-text { gap: 5px; }
+  .home .main-nav[data-picnic] .candy.o8-sub { min-height: 64px; padding-block: 3px 5px; }
+}

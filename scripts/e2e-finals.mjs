@@ -847,7 +847,156 @@ async function homePicnic() {
   await t.ctx.close()
 }
 
+async function center(button) {
+  const r = await button.boundingBox()
+  return [Math.round(r.x + r.width / 2), Math.round(r.y + r.height / 2)]
+}
+
+// 第二下仍在原座標，即使畫面已經換了也不重新尋找目標。
+async function tapTwice(page, button, checkTransition = false) {
+  const xy = await center(button)
+  if (checkTransition) await page.evaluate(() => {
+    window.__hits = 0
+    window.addEventListener('click', window.__countHit = () => window.__hits++)
+  })
+  await page.touchscreen.tap(...xy)
+  await page.waitForTimeout(100)
+  await page.touchscreen.tap(...xy)
+  if (checkTransition) assert.equal(await page.evaluate(() => {
+    window.removeEventListener('click', window.__countHit)
+    return window.__hits
+  }), 1, '連點不能穿過換頁')
+}
+
+async function touchSafety() {
+  const opts = { seen: ['finals-intro'], ctxOpts: { hasTouch: true, reducedMotion: 'reduce' } }
+  for (const [width, height] of [[360, 640], [390, 664]]) {
+    const t = await trip({ width, height }, opts)
+    const { page, by } = t
+    await page.evaluate(async () => {
+      const { db } = await import('/src/db/db.ts')
+      const { emptyProgress } = await import('/src/learning/finals/round.ts')
+      await db.settings.update('main', { finals: { ...emptyProgress(), missed: ['zh7-12'] } })
+    })
+    await t.go()
+    await by('review').click()
+    const cards = page.locator('.fq-order > div button')
+    await cards.first().waitFor()
+    assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY), 'none')
+    assert.ok(await page.evaluate(() => {
+      const protectedText = el => {
+        const s = getComputedStyle(el)
+        return (s.webkitUserSelect || s.userSelect) === 'none' &&
+          (!CSS.supports('-webkit-touch-callout', 'none') || s.webkitTouchCallout === 'none')
+      }
+      const sample = document.createElement('p')
+      const input = document.createElement('input')
+      document.body.append(sample, input)
+      const ok = [sample, input].every(el => getComputedStyle(el).userSelect !== 'none')
+      sample.remove()
+      input.remove()
+      return ok && protectedText(document.querySelector('.fq-ask')) && [...document.querySelectorAll('button')].every(protectedText)
+    }))
+    // 額外在 Chromium 用觸控事件下拉。WebKit 的合成指標不會觸發瀏覽器原生手勢。
+    const touch = process.env.E2E_BROWSER === 'webkit' ? null : await touchSender(t.ctx, page)
+    if (touch) {
+      await page.evaluate(() => { window.__pullStart = true })
+      const point = { id: 1, x: width / 2, y: 150 }
+      await touch('touchStart', [point])
+      for (let dy = 30; dy <= 390; dy += 30) await touch('touchMove', [{ ...point, y: point.y + dy }])
+      await touch('touchEnd', [])
+      await page.waitForTimeout(250)
+      assert.equal(await page.evaluate(() => window.__pullStart), true)
+    }
+    const before = await center(cards.nth(1))
+    await tapTwice(page, cards.first())
+    assert.equal(await page.locator('.fq-order-chip').count(), 1)
+    assert.deepEqual(await center(cards.nth(1)), before)
+    const submit = await by('submit').boundingBox()
+    assert.ok(submit.y + submit.height <= height)
+    assert.ok(await cards.evaluateAll((all, y) => all.every(el => {
+      const r = el.getBoundingClientRect()
+      return r.bottom <= y && r.height >= 44 && r.left >= 0 && r.right <= innerWidth
+    }), submit.y))
+    if (touch) {
+      await touch('touchStart', [{ id: 1, x: before[0], y: before[1] }])
+      await page.waitForTimeout(700)
+      await touch('touchEnd', [])
+      await touch.detach()
+    } else {
+      await page.mouse.move(...before)
+      await page.mouse.down()
+      await page.waitForTimeout(700)
+      await page.mouse.up()
+    }
+    assert.equal(await page.evaluate(() => getSelection().toString()), '')
+    assert.equal(await page.locator('.fq-order-chip').count(), 2)
+    await t.ctx.close()
+  }
+
+  const t = await trip({ width: 1180, height: 820 }, opts)
+  const { page, by } = t
+  await page.evaluate(async () => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress, plan, lookup } = await import('/src/learning/finals/round.ts')
+    const p = emptyProgress()
+    const day = '2026-12-26'
+    const draft = p.drafts.zh = plan('zh', 'exam', p, day)
+    draft.ids = [...new Set(['zh7-1', 'zh10-12', ...draft.ids])].slice(0, 20)
+    const part = (subject, ids, n) => ({ subject, mode: 'mix', ids, answers: ids.slice(0, n).map(id => lookup(id).q.answer) })
+    p.picnics = { [day]: [part('zh', ['zh7-1', 'zh7-2', 'zh7-3', 'zh7-4', 'zh7-5'], 3),
+      part('math', ['math6-1', 'math8-2', 'math7-3', 'math8-13', 'math6-5'], 0)] }
+    await db.settings.update('main', { finals: p })
+  })
+  await t.go()
+  await by('exam').click()
+  await t.fill()
+  const position = await center(by('submit'))
+  assert.ok(await page.locator('.fq-buddy').evaluate(el => {
+    const r = el.getBoundingClientRect()
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+  }), '底部按鈕不可蓋住寵物')
+  await tapTwice(page, by('submit'), true)
+  assert.equal(await by('question').getAttribute('data-id'), 'zh10-12')
+  assert.deepEqual(await center(by('submit')), position)
+  assert.equal((await t.settings()).finals.drafts.zh.answers.length, 1)
+  await page.locator('button.back').click()
+  await page.getByTestId('picnic-go').click()
+  for (let i = 3; i < 10; i++) {
+    if (i === 5) await tapTwice(page, page.getByTestId('picnic-break').locator('button.primary'), true)
+    await by('question').waitFor()
+    assert.ok(await by('submit').isDisabled())
+    await t.fill(i !== 3)
+    assert.deepEqual(await center(by('submit')), position)
+    if (i === 3) await tapTwice(page, by('submit'), true)
+    else await by('submit').click()
+    const next = by('next')
+    await next.waitFor()
+    assert.deepEqual(await center(next), position)
+    if (i === 3) {
+      assert.equal(await next.getAttribute('aria-disabled'), 'true')
+      await next.evaluate(el => el.click())
+      assert.equal(await by('question').getAttribute('data-id'), 'zh7-4')
+    }
+    await page.waitForSelector('[data-testid=finals-next][aria-disabled=false]')
+    await tapTwice(page, next, true)
+  }
+  await tapTwice(page, page.getByTestId('picnic-done').getByText('回家'), true)
+  await page.getByTestId('candy-map').waitFor()
+  for (const day of [11, 12, 13]) {
+    await page.clock.setFixedTime(new Date('2027-01-' + day + 'T12:00:00'))
+    await page.evaluate(() => window.dispatchEvent(new Event('gq-time')))
+    await t.go()
+    assert.equal(await by(day === 12 ? 'math' : 'zh').getAttribute('aria-pressed'), 'true')
+    await page.locator('button.back').click()
+    await page.getByTestId('map').waitFor()
+  }
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 try {
+  await touchSafety()
   await homePicnic()
   await dailyPicnic()
   const { page, errors } = await freshApp(browser, { width: 1024, height: 768 })

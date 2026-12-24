@@ -161,8 +161,16 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-feedback .fq-cheer { gap: 3px 8px; }
   .fq-feedback .fq-answer { padding: 4px 8px; font-size: 1.25rem; line-height: 1.35; }
   .fq-feedback .fq-label { font-size: 1rem; }
-  /* 選過的字卡已經移到上面的格子，下面不再重複 */
-  .fq-order > div button[data-placed=true] { display: none; }
+  .fq-paper.fq-quiz:has(.fq-order) { gap: 6px; }
+  .fq-quiz:has(.fq-order) .fq-ask { font-size: 1.35rem; line-height: 1.35; }
+  .fq-order { gap: 8px; }
+  /* 字卡留在原位，連點不會按到另一張。 */
+  .fq-order > div button[data-placed=true] { visibility: hidden; }
+  .fq-order > div { gap: 8px; }
+  .fq-order > div button { min-height: 46px; padding: 4px 8px; font-size: 1.16rem; }
+  .fq-order output, .fq-order output.fq-order-tray { min-height: 108px; padding: 6px; gap: 6px; align-content: center; }
+  .fq-order[data-long] output { min-height: 158px; }
+  .fq-order output button.fq-order-chip { padding: 4px 6px; gap: 3px; min-height: 44px; font-size: 1.05rem; }
   .fq-paper.fq-practice { gap: 8px; margin-top: 0; padding: 12px; }
   .fq-practice .fq-word-nav { gap: 9px 8px; }
   .fq-practice .fq-word-nav button { min-height: 48px; padding: 3px 2px; line-height: 1.25; }
@@ -210,7 +218,7 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-paper .fq-answer { font-size: 1.8rem; }
   .fq-corrections .fq-yours, .fq-corrections .fq-answer { font-size: 1.35rem; }
   .fq-again { font-size: 1.6rem; }
-  .fq-buddy.companion { display: block; position: absolute; left: 26px; bottom: 16px; }
+  .fq-buddy.companion { display: block; position: absolute; z-index: 3; left: 26px; bottom: 16px; }
   .fq-paper.fq-practice { gap: 9px; margin-top: 0; padding: 18px 24px; }
   .fq-practice h2 { font-size: 1.9rem; }
   .fq-paper .fq-writing > *, .fq-paper .fq-writing.is-blank > canvas { --size: min(41vw, 36dvh, 380px); }
@@ -253,4 +261,31 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
 /* iPad 橫向：四句的應用題也要和確定按鈕同一個畫面，只收留白不縮字 */
 @media (min-width: 621px) and (max-height: 800px) {
   .fq-paper.fq-quiz { gap: 14px; margin-top: 12px; padding-block: 22px; }
+}
+
+/* 作答與解說共用底部位置。長題仍可往下捲，短題的按鈕不隨題目高度移動。 */
+.screen.fq:has(.fq-quiz) {
+  display: flex; flex-direction: column;
+  --foot-edge: max(12px, env(safe-area-inset-bottom));
+  --card-end: 8px;
+  padding-bottom: var(--foot-edge);
+}
+.fq .fq-paper.fq-quiz { flex: 1 0 auto; padding-bottom: var(--card-end); }
+.fq-quiz > .fq-feedback { flex: 1 0 auto; }
+.fq-quiz .fq-foot {
+  position: sticky; bottom: calc(var(--foot-edge) + var(--card-end)); margin-top: auto;
+  background: linear-gradient(#fffdf500, #fffdf5 8px);
+}
+.fq-quiz .fq-undo { position: absolute; left: 0; }
+.fq-quiz .fq-send[aria-disabled=true]:active { transform: none; }
+@media (max-width: 620px) {
+  .fq-quiz .fq-foot .fq-send { max-width: calc(100% - 132px); padding-inline: 4px; }
+  .fq-quiz .fq-undo { font-size: 1rem; padding-inline: 4px; min-height: 54px; }
+}
+@media (min-width: 621px) {
+  .screen.fq:has(.fq-quiz) { --card-end: 20px; --foot-edge: max(24px, env(safe-area-inset-bottom)); }
+  .fq-quiz .fq-feedback.has-side { grid-template-rows: 1fr auto; }
+  .fq-quiz .fq-undo { left: auto; right: 0; }
+  .fq-order output { min-height: 142px; align-content: center; }
+  .fq-order output.fq-order-tray { align-content: center; }
 }

@@ -56,16 +56,21 @@
 .theme-cream { --theme: var(--butter); --theme-deep: var(--butter-deep); --theme-soft: var(--butter-soft); }
 
 * { box-sizing: border-box; }
+html { overscroll-behavior-y: none; }
 html, body, #root { min-height: 100%; margin: 0; }
 body {
   background: var(--cream);
   font-size: 18px;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
-  overscroll-behavior-y: none;
 }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
+button, .screen.fq {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
 button:disabled { cursor: not-allowed; }
 h1, h2 { margin: 0; font-weight: 900; }
 h1 { font-size: 1.75rem; letter-spacing: 0.02em; }

@@ -220,7 +220,7 @@ export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
             <button disabled={busy || !picked} onClick={() => choose(picked.slice(0, -1))}>擦掉</button>
           </div>
         ) : q.kind === 'order' ? (
-          <div className="fq-order">
+          <div className="fq-order" data-long={q.answer.length > 16 || undefined}>
             <output className={sentence.length ? 'fq-order-tray' : undefined}>
               {sentence.length ? sentence.map((part, i) => (
                 <button

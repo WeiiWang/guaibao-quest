@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
 import { repo } from '../../../db/repo'
 import { now } from '../../../domain/clock'
-import { currentPart, examLabel } from '../../../learning/finals/picnic'
+import { currentPart, examLabel, exams } from '../../../learning/finals/picnic'
 import { Lamp, PicnicCard } from './Picnic'
 import { openPicnic, saveFinals } from '../../../db/finals'
 import { localDateStr } from '../../../domain/date'
@@ -35,6 +35,40 @@ const unitName = (u: Lesson) => `第 ${u.number} ${u.subject === 'zh' ? '課' : 
 const foodName = (id: Food) => SHOP_ITEMS.find(f => f.id === id)!.name
 const modes = { lesson: '野餐任務', mix: '綜合練習', review: '錯題再戰', exam: '挑戰 100 分' }
 type Start = (mode: Mode, unit?: Lesson) => void
+
+const repeatMs = 500
+
+// 換畫面後，同一個位置可能已經是別的按鈕（包括回到首頁後）。
+// 只攔下原位置的連點，不阻擋打兩個相同數字、按鍵盤或存檔失敗時重試。
+function guardRepeat(e: ReactMouseEvent) {
+  if (!e.detail || !(e.target instanceof Element)) return
+  const button = e.target.closest('button.fq-send, .pd-recap button.adv-btn, .fq-summary button.adv-btn')
+  if (!button || button.matches('[aria-disabled=true], :disabled')) return
+  const { clientX, clientY } = e
+  function clear() {
+    window.removeEventListener('pointerdown', block, true)
+    window.removeEventListener('click', block, true)
+  }
+  function block(event: MouseEvent) {
+    if (button.isConnected || (event.type === 'click' && !event.detail)) return
+    if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > 24) return clear()
+    event.preventDefault()
+    event.stopImmediatePropagation()
+  }
+  window.addEventListener('pointerdown', block, true)
+  window.addEventListener('click', block, true)
+  window.setTimeout(clear, repeatMs)
+}
+
+function FeedbackNext({ label, onNext }: { label: string; onNext: () => void }) {
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), repeatMs)
+    return () => window.clearTimeout(timer)
+  }, [])
+  return <button className="adv-btn primary fq-send" data-testid="finals-next" aria-disabled={!ready}
+    onClick={() => { if (ready) onNext() }}>{label}</button>
+}
 
 function Listen({ text, label }: { text: string; label: string }) {
   const toast = useToast()
@@ -182,7 +216,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
     const settings = await db.settings.get('main')
     return { progress: settings?.finals ?? emptyProgress(), seen: settings?.storySeen ?? [] }
   }, [])
-  const [subject, setSubject] = useState<Subject>('zh')
+  const [subject, setSubject] = useState<Subject>(() => today === exams.zh ? 'math' : 'zh')
   const [bonus, setBonus] = useState(false)
   const [picnic, setPicnic] = useState<{ day: string; parts: Round[] } | null>(null)
   const [round, setRound] = useState<Round | null>(null)
@@ -346,7 +380,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
   const backToMenu = (round || bonus) && !(homeEntry && picnic)
   const title = picnic ? '今天的野餐' : bonus ? subject === 'zh' ? '手寫練字' : '乘法配對' : round ? modes[round.mode] : '期末闖關'
   return (
-    <main className="screen fq theme-butter" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}art/scene-play-orchard.jpg")` }} data-testid="finals">
+    <main className="screen fq theme-butter" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}art/scene-play-orchard.jpg")` }} data-testid="finals" onClickCapture={guardRepeat}>
       <ScreenHeader title={title} onBack={backToMenu ? leave : () => { if (!saving.current) onBack() }} backLabel={backToMenu ? '回選關' : homeEntry ? '回首頁' : '回地圖'}
         right={<strong className="fq-counter" ref={basket} data-testid="finals-basket"><Art name="ui-play-basket" size={38} />{total} / {lessons.length}</strong>} />
       {bonus ? subject === 'zh' ? <Writing progress={progress} /> : <MatchGame /> :
@@ -388,10 +422,10 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
               {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
             </div>
             <div className="fq-foot">
-              <button className="adv-btn primary fq-send" data-testid="finals-next" onClick={() => {
+              <FeedbackNext label={last ? picnic && currentPart(picnic.parts) !== -1 ? '國語做完了' : '看成果' : '下一題'} onNext={() => {
                 setFeedback(false)
                 if (last) playSfx('reward', soundOn)
-              }}>{last ? picnic && currentPart(picnic.parts) !== -1 ? '國語做完了' : '看成果' : '下一題'}</button>
+              }} />
             </div>
           </div> :
             <FinalsTask key={index + step.q.id} q={step.q} busy={busy} submit={submit} onDraft={text => setDraft({ id: step.q.id, index, text })} label={exam ? last ? '交卷' : '確定，下一題' : '確定答案'} />}
