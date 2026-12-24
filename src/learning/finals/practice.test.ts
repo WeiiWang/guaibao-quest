@@ -26,7 +26,7 @@ it('國語各課接在既有生字之後，數學五單元依次新增 8、8、8
   expect(fresh).toHaveLength(65)
   for (const q of math) {
     const text = [q.prompt, q.why, q.answer, ...(q.kind === 'pick' ? q.options : [])].join('。')
-    expect(text.replaceAll(' ', '')).not.toMatch(/[（）()]|\d+[＋－×]\d+[＋－×]\d+/)
+    expect(text.replaceAll('長針（分針）', '長針').replaceAll('短針（時針）', '短針').replaceAll(' ', '')).not.toMatch(/[（）()]|\d+[＋－×]\d+[＋－×]\d+/)
     if (q.kind === 'number') expect(q.answer).toMatch(/^[1-9]\d?$/)
     for (const [, a, op, b, value] of text.matchAll(/(\d+)\s*([＋－×])\s*(\d+)\s*＝\s*(\d+)/g)) {
       const x = Number(a), y = Number(b)
@@ -98,7 +98,7 @@ for (const u of [curriculum.math[1], curriculum.math[3]]) {
     for (const group of ['multiple-count', 'multiple-value']) {
       const rows = qs.filter(q => q.group === group)
       expect(rows).toHaveLength(3)
-      expect(new Set(rows.map(q => /多幾個|多多少/.test(q.prompt))).size).toBe(2)
+      expect(new Set(rows.map(q => numbers(q.prompt)[1] > numbers(q.prompt)[3])).size).toBe(2)
     }
     expect(qs.filter(q => q.group === 'compare-product')).toHaveLength(2)
   })
@@ -111,10 +111,15 @@ for (const u of [curriculum.math[1], curriculum.math[3]]) {
     }
     expect(third).toBe(a)
     const diff = a * left - third * fourth
-    expect(q.prompt).toMatch(diff > 0 ? /多幾個|多多少/ : /少幾個|少多少/)
     const count = q.prompt.includes('幾個')
     expect(q.group).toBe(count ? 'multiple-count' : 'multiple-value')
-    if (count) expect(fifth).toBe(a)
+    if (count) {
+      expect(numbers(q.prompt).slice(4)).toEqual([a, left, a])
+      expect(q.prompt).toContain(diff > 0 ? '多了幾個' : '少了幾個')
+    } else {
+      expect(fifth).toBeUndefined()
+      expect(q.prompt).toContain('相差多少')
+    }
     expect(Number(q.answer)).toBe(Math.abs(diff) / (count ? a : 1))
   })
 }

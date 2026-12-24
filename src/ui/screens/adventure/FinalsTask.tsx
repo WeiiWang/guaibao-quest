@@ -187,7 +187,7 @@ export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
                 <button key={n} onClick={() => choose(picked === '0' ? n : (picked + n).slice(0, 2))}>{n}</button>
               ))}
             </div>
-            <button disabled={!picked} onClick={() => choose(picked.slice(0, -1))}>退一格</button>
+            <button disabled={!picked} onClick={() => choose(picked.slice(0, -1))}>擦掉</button>
           </div>
         ) : q.kind === 'order' ? (
           <div className="fq-order">
@@ -206,7 +206,7 @@ export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
                     <path d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
                   </svg>
                 </button>
-              )) : '依序點選下方字卡'}
+              )) : '照順序點下面的字卡'}
             </output>
             <div>{options.map(part => <button key={part} disabled={sentence.includes(part)} onClick={() => setSentence([...sentence, part])}><Phrase text={part} /></button>)}</div>
           </div>

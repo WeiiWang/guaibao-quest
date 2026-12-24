@@ -132,7 +132,7 @@ it.each(added)('$id 由題意驗算兩步、解說、答案與各選項', q => {
   const result = expected[1].result
   expect(readSteps(q.why)).toEqual(expected)
   expect(numbers(q.why).at(-1)).toBe(result)
-  expect(q.why).toMatch(/。[^。]*\d+ [元隻顆株根條塊杯個艘公枝分朵張][^。]*。$/)
+  expect(q.why).toMatch(/。[^。]*\d+ [元隻顆棵根條塊杯個公枝分朵張][^。]*。$/)
   expect(result).toBeGreaterThanOrEqual(1)
   expect(result).toBeLessThanOrEqual(99)
   if (q.kind === 'number') expect(Number(q.answer)).toBe(result)

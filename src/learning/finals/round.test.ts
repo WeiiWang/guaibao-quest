@@ -103,7 +103,7 @@ describe('二上期末野餐', () => {
     }
   })
 
-  it('乘法答案與連加相同，交換誘答必明定每份數 × 份數，兩步驟自行計算', () => {
+  it('乘法答案與連加相同，交換誘答必說明先寫什麼，兩步驟自行計算', () => {
     const evalMul = (expr: string) => {
       const m = expr.match(/^(\d+)\s*×\s*(\d+)$/)
       return m ? Number(m[1]) * Number(m[2]) : null
@@ -122,11 +122,12 @@ describe('二上期末野餐', () => {
         const ansVal = evalMul(q.answer)
         if (ansVal == null) continue
         const equalDistractors = q.options.filter(o => o !== q.answer && evalMul(o) === ansVal)
-        if (equalDistractors.length > 0) expect(q.prompt).toContain('每份數 × 份數')
+        if (equalDistractors.length > 0) expect(q.prompt).toMatch(/先寫一.有幾/)
       }
       const contextQs = qs.slice(36, 40)
       expect(contextQs.map(q => q.group)).toEqual(table.map(String))
-      for (const q of contextQs) expect(q.prompt).toContain('每份數 × 份數')
+      for (const q of contextQs.slice(0, 3)) expect(q.prompt).toMatch(/先寫一.有幾/)
+      expect(contextQs[3].why).toContain('先寫每')
       qs.slice(40, 52).forEach((q, i) => {
         const [, a, b, product] = q.prompt.match(/^([0-9]+) × ([0-9]+) ＝ ([0-9]+)，/)!
         expect(a).toBe(q.group)

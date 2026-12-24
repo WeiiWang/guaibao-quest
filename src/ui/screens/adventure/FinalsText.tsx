@@ -8,7 +8,7 @@ export interface Fill { sound?: string; text?: string; right?: boolean; widest?:
 function Blank({ sound, text, right, widest = 1 }: Fill) {
   return <span className={`fq-blank ${text ? 'is-filled' : ''} ${right ? 'is-right' : ''}`} role="img" data-sound={sound}
     aria-label={text || (sound ? `空格，讀${sound}` : '空格')} style={{ '--n': widest } as CSSProperties}>
-    {sound && <i>{sound}</i>}{text && <b>{text}</b>}
+    {sound && <i>{sound === 'ㄧ' && <small>注音 </small>}{sound}</i>}{text && <b>{text}</b>}
   </span>
 }
 

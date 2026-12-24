@@ -533,7 +533,7 @@ try {
   await by('bonus').click()
   await clue('吃太多會變□', 'ㄆㄤˋ')
   await click('只練「還要練」的字（1）')
-  await clue('新□服', 'ㄧ')
+  await clue('新□服', '注音 ㄧ')
   await click('對答案')
   await click('我寫對了')
   await clue('吃太多會變□', 'ㄆㄤˋ')
