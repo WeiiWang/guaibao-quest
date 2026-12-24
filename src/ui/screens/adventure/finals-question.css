@@ -294,3 +294,20 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   /* 窄平板也讓最長的一組字卡排在兩行內，排完不會把確定往下擠。 */
   .fq-order output button.fq-order-chip { font-size: 1.25rem; padding-inline: 8px; }
 }
+
+/* 提示消失時，下一題仍留在同一個位置。 */
+.fq-more { display: none; }
+@media (max-width: 620px) {
+  .fq-feedback .fq-foot:has(.fq-more:not([hidden])) {
+    background: #fffdf5;
+    box-shadow: 0 24px #fffdf5;
+  }
+  .fq-feedback .fq-more:not([hidden]) {
+    display: grid; place-items: center; position: absolute; z-index: 1;
+    bottom: 100%; right: 0; width: 44px; height: 44px; padding: 0;
+    color: #115649; background: transparent; border: none;
+  }
+  .fq-feedback .fq-more[data-place="side"] { top: 0; }
+  .fq-reading .fq-feedback .fq-foot { padding-right: 48px; }
+  .fq-more svg { box-sizing: content-box; padding: 5px; border-radius: 50%; background: #ccefdc; }
+}

@@ -1,3 +1,4 @@
+import { MoreBelow } from './MoreBelow'
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../../db/db'
@@ -451,6 +452,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
               {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
             </div>
             <div className="fq-foot">
+              <MoreBelow />
               {step.q.passageId && <BackToPassage />}
               <FeedbackNext label={last ? picnic && currentPart(picnic.parts) !== -1 ? '下一步' : '看成果' : '下一題'} onNext={() => {
                 setFeedback(false)

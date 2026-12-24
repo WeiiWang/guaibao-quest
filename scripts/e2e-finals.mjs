@@ -1167,8 +1167,29 @@ async function readingPractice() {
   await t.ctx.close()
 }
 
+async function scrollHint() {
+  for (const width of [360, 390]) {
+    const { ctx, page, by } = await practiceCase(browser, 'math6-32', { width, height: width === 360 ? 640 : 664 })
+    const q = await page.evaluate(async () => (await import('/src/learning/finals/round.ts')).lookup('math6-32').q)
+    await chooseWrongOption(page, q.answer)
+    await by('submit').click()
+    const arrow = page.getByRole('button', { name: '往下看解法' })
+    await arrow.waitFor()
+    await arrow.click()
+    await arrow.waitFor({ state: 'hidden' })
+    assert.ok(await page.locator('.fq-why').evaluate(el => el.getBoundingClientRect().bottom <= document.querySelector('.fq-foot').getBoundingClientRect().top + 1))
+    assert.equal(await by('question').getAttribute('data-id'), 'math6-32')
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await arrow.waitFor()
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+    await arrow.waitFor({ state: 'hidden' })
+    await ctx.close()
+  }
+}
+
 try {
   await readingPractice()
+  await scrollHint()
   await touchSafety()
   await homePicnic()
   await dailyPicnic()
