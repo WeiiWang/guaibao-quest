@@ -21,6 +21,21 @@
 .fq-why { font-size: 1.25rem; line-height: 1.65; }
 .fq-hint { font-size: 1.06rem; line-height: 1.45; color: #5c493e; }
 
+/* 填空格子：虛線、圓角、比字寬，不能看起來像國字「口」。注音寫在格子裡，選了字就換成字，寬度不變 */
+.fq-blank {
+  display: inline-grid; place-items: center; box-sizing: border-box;
+  min-width: calc(var(--n) * 1em + 1em); height: 1.42em; margin: 0 .14em; padding: 0 .32em;
+  border: .1em dashed #d9822b; border-radius: .5em; background: #fffdf5; color: #8a4a12;
+  line-height: 1; vertical-align: middle; white-space: nowrap;
+}
+.fq-blank > * { grid-area: 1 / 1; }
+.fq-blank > i { font-size: .68em; font-style: normal; font-weight: 600; }
+.fq-blank > b { color: #1d4470; }
+.fq-blank.is-filled { border-style: solid; background: #fff6d8; }
+.fq-blank.is-filled > i { visibility: hidden; }
+.fq-blank.is-right { border-color: #3c9a77; background: #dff5ea; }
+.fq-blank.is-right > b { color: #0f5540; }
+
 /* ---------- 卡片和狀態列 ---------- */
 .fq-quiz { position: relative; }
 .fq-quiz .fq-status { min-height: 44px; line-height: 1.35; gap: 10px; }
@@ -81,7 +96,9 @@
 /* ---------- 作答後的回饋、結算頁的解法 ---------- */
 .fq-feedback { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
 .fq-explain { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; width: 100%; min-width: 0; text-align: left; }
-.fq-explain > strong { font-size: 1.15rem; color: #854b23; }
+.fq-explain > strong, .fq-cheer > strong { font-size: 1.15rem; color: #854b23; }
+/* 答對和拿到食物、正解和「唸解法」各放同一行，手機才不會把「唸解法」擠到按鈕後面；放不下才換行 */
+.fq-cheer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .fq-explain .adv-btn { min-height: 48px; padding-inline: 18px; font-size: 1.06rem; --b: var(--sky-soft); --bd: #9cc7e4; }
 .fq-paper .fq-answer { padding: 5px 14px; border-radius: 12px; background: #dff5ea; color: #0f5540; font-size: 1.5rem; line-height: 1.45; }
 .fq-feedback .fq-clock { width: clamp(150px, 24dvh, 180px); }
@@ -171,7 +188,7 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-foot { position: static; padding: 8px 0 0; background: none; }
   .fq-foot .fq-send.adv-btn { flex: none; width: 300px; min-height: 62px; }
   .fq-undo { min-height: 62px; padding-inline: 20px; }
-  .fq-explain > strong { font-size: 1.3rem; }
+  .fq-explain > strong, .fq-cheer > strong { font-size: 1.3rem; }
   .fq-paper .fq-answer { font-size: 1.8rem; }
   .fq-corrections .fq-yours, .fq-corrections .fq-answer { font-size: 1.35rem; }
   .fq-again { font-size: 1.6rem; }

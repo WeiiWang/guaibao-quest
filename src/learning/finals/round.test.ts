@@ -71,7 +71,7 @@ describe('二上期末野餐', () => {
         }
         if (q.answer === char) {
           expect(q.prompt).toContain(char === '旅' ? '□行' : w!.clue)
-          expect(q.prompt).toContain(w!.sound)
+          expect(q.sound).toBe(w!.sound)
           expect(q.prompt).not.toContain(char)
         } else {
           expect(q.prompt).toContain(`「${char}」怎麼讀`)
@@ -88,6 +88,18 @@ describe('二上期末野餐', () => {
     expect(lookup('zh10-梨').q.why).toContain('雪梨')
     for (const [id, sound] of [['zh8-行', 'ㄒㄧㄥˊ'], ['zh9-沖', 'ㄔㄨㄥ'], ['zh9-少', 'ㄕㄠˇ'], ['zh10-待', 'ㄉㄞˋ']]) {
       expect(lookup(id).q.answer).toBe(sound)
+    }
+  })
+
+  it('空格記號只出現在題目裡，一題一格；有注音的空格，填進去的字就讀那個音', () => {
+    for (const { q } of lessons.flatMap(u => u.questions.map(q => ({ q })))) {
+      const rest = [q.why, q.answer, ...(q.kind === 'pick' ? q.options : q.kind === 'order' ? q.parts : [])]
+      expect(rest.join('')).not.toContain('□')
+      expect(q.prompt.split('□').length - 1, q.prompt).toBeLessThanOrEqual(1)
+      if (!q.sound) continue
+      expect(q.prompt).toContain('□')
+      expect(q.prompt).not.toMatch(/[ㄅ-ㄩ]/)
+      expect(q.why).toContain(`「${q.answer}」讀${q.sound}`)
     }
   })
 

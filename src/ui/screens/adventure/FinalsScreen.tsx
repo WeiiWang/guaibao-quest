@@ -131,7 +131,7 @@ function Summary({ round, rewards, start, leave, remaining, waiting, voiceOn }: 
           if (q.answer === round.answers[i]) return null
           return <article key={id} className={hasDiagram(q) ? 'has-side' : ''}>
             <small>{unitName(lesson)} · {lesson.title}</small>
-            <b className="fq-again"><Reading text={q.prompt} ask /></b><Diagram q={q} />
+            <b className="fq-again"><Reading text={q.prompt} ask fill={{ sound: q.sound }} /></b><Diagram q={q} />
             <div className="fq-explain">
               <span className="fq-yours">你的答案 <Reading text={round.answers[i]} /></span>
               <strong className="fq-answer">正確答案 <Reading text={q.answer} /></strong>
@@ -160,6 +160,8 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
   const { soundOn, voiceOn } = useLearningSettings()
   const toast = useToast()
   const basket = useRef<HTMLElement>(null)
+  /** 這一題選到一半的答案，先填進題目的空格 */
+  const [draft, setDraft] = useState<{ id: string; text: string } | null>(null)
   const [flight, setFlight] = useState<Flight | null>(null)
   /** 剛完成的站：回到選關時，寵物從這裡走到下一站 */
   const [walkFrom, setWalkFrom] = useState<string | null>(null)
@@ -206,6 +208,7 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
     // 還在選關就直接進下一站：不用再走一次。從成果畫面接著練，等回到選關再走
     if (!round) setWalkFrom(null)
     setRound(next)
+    setDraft(null)
     setRewards([])
     setFeedback(false)
     setFlight(null)
@@ -265,23 +268,30 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
         step && <section className="fq-paper fq-quiz" data-testid="finals-question" data-id={step.q.id}>
           <div className="fq-status">
             <span>{subjects[subject]} · {unitName(step.lesson)} {!exam && step.lesson.title}</span>
-            {(!exam || subject === 'math') && !feedback && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
+            {(!exam || subject === 'math') && !feedback && !step.q.sound && !/[ㄅ-ㄩ]|讀音|怎麼讀|讀什麼/.test(step.q.prompt) &&
               <Listen text={step.q.prompt} label="唸題" />}
             <b>{index + 1} / {round.ids.length}</b>
           </div>
           <div className="fq-track" aria-hidden>
             {round.ids.map((id, i) => <i key={id} className={i >= round.answers.length ? '' : exam ? 'sent' : round.answers[i] === lookup(id).q.answer ? 'right' : 'retry'} />)}
           </div>
-          <h2 className="fq-ask" aria-live="polite"><Reading text={step.q.prompt} ask /></h2>
+          <h2 className="fq-ask" aria-live="polite"><Reading text={step.q.prompt} ask fill={{
+            sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : 1,
+            text: feedback ? step.q.answer : draft?.id === step.q.id ? draft.text : undefined,
+          }} /></h2>
           {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role="status">
             <Diagram q={step.q} />
             <div className="fq-explain">
-              <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `你答了「${response}」，再看看正解。`}</strong>
-              {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
-              <b className="fq-answer"><Reading text={step.q.answer} /></b>
+              <div className="fq-cheer">
+                <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `你答了「${response}」，再看看正解。`}</strong>
+                {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
+              </div>
+              <div className="fq-cheer">
+                <b className="fq-answer"><Reading text={step.q.answer} /></b>
+                <Listen text={step.q.why} label="唸解法" />
+              </div>
               <p className="fq-why"><Reading text={step.q.why} /></p>
               {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
-              <Listen text={step.q.why} label="唸解法" />
             </div>
             <div className="fq-foot">
               <button className="adv-btn primary fq-send" data-testid="finals-next" onClick={() => {
@@ -290,7 +300,7 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
               }}>{last ? '看成果' : '下一題'}</button>
             </div>
           </div> :
-            <FinalsTask key={step.q.id} q={step.q} busy={busy} submit={submit} label={exam ? last ? '交卷' : '確定，下一題' : '確定答案'} />}
+            <FinalsTask key={step.q.id} q={step.q} busy={busy} submit={submit} onDraft={text => setDraft({ id: step.q.id, text })} label={exam ? last ? '交卷' : '確定，下一題' : '確定答案'} />}
           <Companion pose={feedback ? response === step.q.answer ? 'cheer' : 'happy' : 'think'} size={84} className="fq-buddy" />
         </section>}
       {flight && !exam && <FoodFly key={flight.id} flight={flight} basket={basket} />}

@@ -161,7 +161,7 @@ export function FinalsTrail({ subject, progress, missed, walkFrom, onArrive, onS
         <span className="fq-card">
           <Art name="ui-play-basket" alt="" className="fq-food" />
           <b>{PICNIC}</b>
-          <small>{lessons.length} 站完成 {done} 站</small>
+          <small>已完成 {done} / {lessons.length} 站</small>
           {done === lessons.length ? <small className="fq-coverage">點一下，再看一次</small> :
             here === END && <small className="fq-coverage">{subject === 'zh' ? '國語走完了，換走數學！' : '數學走完了，換走國語！'}</small>}
         </span>

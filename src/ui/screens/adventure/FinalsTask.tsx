@@ -145,11 +145,14 @@ interface Props {
   busy: boolean
   label: string
   submit: (answer: string) => void
+  /** 選了或打了什麼，題目裡的空格要跟著填 */
+  onDraft?: (answer: string) => void
 }
 
-export function FinalsTask({ q, busy, label, submit }: Props) {
+export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
   const [options] = useState(() => optionsFor(q))
   const [picked, setPicked] = useState('')
+  const choose = (text: string) => { setPicked(text); onDraft?.(text) }
   const [sentence, setSentence] = useState<string[]>([])
   // 以 12 小時為一圈，長針跨過 12 時短針也要一起前進或後退。
   const [position, setPosition] = useState<number | null>(null)
@@ -181,10 +184,10 @@ export function FinalsTask({ q, busy, label, submit }: Props) {
             <output aria-label="我的答案">{picked || '？'}</output>
             <div>
               {'1234567890'.split('').map(n => (
-                <button key={n} onClick={() => setPicked(picked === '0' ? n : (picked + n).slice(0, 2))}>{n}</button>
+                <button key={n} onClick={() => choose(picked === '0' ? n : (picked + n).slice(0, 2))}>{n}</button>
               ))}
             </div>
-            <button disabled={!picked} onClick={() => setPicked(picked.slice(0, -1))}>退一格</button>
+            <button disabled={!picked} onClick={() => choose(picked.slice(0, -1))}>退一格</button>
           </div>
         ) : q.kind === 'order' ? (
           <div className="fq-order">
@@ -210,7 +213,7 @@ export function FinalsTask({ q, busy, label, submit }: Props) {
         ) : (
           <div className={`fq-options ${options.length && options.every(x => /^[^\p{L}\p{N}]$/u.test(x)) ? 'is-short is-marks' : options.some(x => x.length > 7) ? 'is-long' : widest < 3.3 ? 'is-short' : ''}`}>
             {options.map(opt => (
-              <button key={opt} aria-pressed={picked === opt} onClick={() => setPicked(opt)}><Phrase text={opt} /></button>
+              <button key={opt} aria-pressed={picked === opt} onClick={() => choose(opt)}><Phrase text={opt} /></button>
             ))}
           </div>
         )}

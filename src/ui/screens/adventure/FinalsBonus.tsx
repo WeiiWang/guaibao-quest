@@ -39,7 +39,7 @@ function WritingGrid({ word, busy, mark }: { word: PracticeWord; busy: boolean; 
     ctx.stroke()
   }
   return <>
-    <h2><Phrase text={clue} /><span className="fq-word">（{sound}）</span></h2>
+    <h2><Phrase text={clue} fill={{ sound, text: reveal ? char : undefined, right: reveal }} /></h2>
     <span className="fq-hint">{reveal ? '看看筆畫和位置，和你寫的一樣嗎？' : clue.includes('□□') ? '兩格填相同的字，寫一次就好。' : '看注音，用手指在格子裡寫國字。'}</span>
     {reveal && char === '臺' && <b>課本寫「臺」。</b>}
     {reveal && char === '牠' && <b>動物用「牠」。</b>}

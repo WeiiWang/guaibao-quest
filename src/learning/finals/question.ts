@@ -20,9 +20,12 @@ export type CupDiagram = {
 }
 
 export type Task = {
+  /** 「□」是空格，畫面上會換成填空格子（見 FinalsText 的 Blank） */
   prompt: string
   answer: string
   why: string
+  /** 空格裡那個字的注音，直接寫在格子裡 */
+  sound?: string
   group?: string
   clock?: [hour: number, minute: number]
   cups?: CupDiagram

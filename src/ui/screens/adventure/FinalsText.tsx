@@ -1,16 +1,31 @@
+import type { CSSProperties } from 'react'
 import { askFrom, clauses, sentences, words } from './lineBreaks'
 
+/** 填空格子裡要放什麼。sound：這一格的注音；text：已經選好的答案；widest：最長的選項有幾個字，選了之後格子才不會變寬、把下面的按鈕推走 */
+export interface Fill { sound?: string; text?: string; right?: boolean; widest?: number }
+
+/** 題庫用「□」記空格，但畫出來跟國字「口」一樣，孩子會唸成「口」，所以畫面上一律換成填空格子。 */
+function Blank({ sound, text, right, widest = 1 }: Fill) {
+  return <span className={`fq-blank ${text ? 'is-filled' : ''} ${right ? 'is-right' : ''}`} role="img" data-sound={sound}
+    aria-label={text || (sound ? `空格，讀${sound}` : '空格')} style={{ '--n': widest } as CSSProperties}>
+    {sound && <i>{sound}</i>}{text && <b>{text}</b>}
+  </span>
+}
+
 /** 選項和字卡：不拆詞，其他不變。 */
-export function Phrase({ text }: { text: string }) {
-  return <>{words(text).map((w, i) => w.length > 1 && w.length <= 12 ? <span key={i} className="fq-word">{w}</span> : w)}</>
+export function Phrase({ text, fill }: { text: string; fill?: Fill }) {
+  return <>{words(text).map((w, i) => {
+    const body = w.includes('□') ? w.split('□').flatMap((s, j) => j ? [<Blank key={j} {...fill} />, s] : [s]) : w
+    return w.length > 1 && w.length <= 12 ? <span key={i} className="fq-word">{body}</span> : body
+  })}</>
 }
 
 /** 題目和解說：一句一行，優先在逗號換行。ask 會強調最後的問句。 */
-export function Reading({ text, ask = false }: { text: string; ask?: boolean }) {
+export function Reading({ text, ask = false, fill }: { text: string; ask?: boolean; fill?: Fill }) {
   const lines = sentences(text)
   const from = ask ? askFrom(lines) : -1
   return <>{lines.map((line, i) =>
     <span key={i} className={`fq-line ${from < 0 ? '' : i < from ? 'is-given' : 'is-ask'}`}>
-      {clauses(line).map((c, j) => <span key={j} className="fq-clause"><Phrase text={c} /></span>)}
+      {clauses(line).map((c, j) => <span key={j} className="fq-clause"><Phrase text={c} fill={fill} /></span>)}
     </span>)}</>
 }

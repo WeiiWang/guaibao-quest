@@ -79,7 +79,7 @@
 .fq-fly-food b { padding: 6px 20px; border-radius: 999px; background: #fff3c2; color: #7a3d00; font-size: 1.6rem; font-weight: 900; white-space: nowrap; box-shadow: 0 4px 0 #e0a437; }
 .fq-fly .adv-confetti i { animation-iteration-count: 1; animation-fill-mode: both; }
 .fq-counter { transform-origin: 30% 50%; }
-.fq-explain > .fq-won { display: inline-flex; align-items: center; gap: 6px; padding: 2px 16px 2px 8px; border-radius: 999px; background: #fff0bd; color: #7a3d00; }
+.fq-cheer > .fq-won { display: inline-flex; align-items: center; gap: 6px; padding: 2px 16px 2px 8px; border-radius: 999px; background: #fff0bd; color: #7a3d00; }
 
 /* ---------- 收尾 ---------- */
 .fq-closing { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; padding: 10px 14px; border-radius: 20px; background: #fff3ca; }

@@ -37,6 +37,18 @@ describe('期末題目分行', () => {
     expect(sentences('讀一讀「弟弟把小手藏進口袋，縮起脖子。」他可能覺得怎樣？')).toHaveLength(2)
   })
 
+  it('填空的句子自己一行，問句另外強調', () => {
+    for (const t of texts.filter(t => /□.*」/.test(t) && !t.includes('空格'))) {
+      const lines = sentences(t)
+      expect(lines, t).toHaveLength(2)
+      expect(lines[0].endsWith('」')).toBe(true)
+      expect(askFrom(lines)).toBe(1)
+    }
+    // 填空格子比一個字寬，長句子要能換行，手機才放得下
+    expect(words('「屋頂下有一根木□子」').length).toBeGreaterThan(1)
+    expect(words('「把手□出去」')).toEqual(['「把手□出去」'])
+  })
+
   it('改錯字題的句子和問句分開', () => {
     const lines = sentences('「過馬路時，我和媽媽千手走。」這句話有一個錯字，是哪一個字？')
     expect(lines).toEqual(['「過馬路時，我和媽媽千手走。」', '這句話有一個錯字，是哪一個字？'])
@@ -60,6 +72,6 @@ describe('期末題目分行', () => {
     expect(w.some(x => x.includes('3 星期'))).toBe(true)
     expect(w).toContain('7 × 3 ＝ 21')
     expect(words('先算 39＋15＝54')).toContain('39＋15＝54')
-    expect(words('「屋頂下有一根木□子」的□讀ㄓㄨˋ')).toContain('□讀ㄓㄨˋ')
+    expect(words('爸爸□我去動物園').some(x => /.□|□./.test(x))).toBe(true)
   })
 })

@@ -424,7 +424,17 @@ try {
       await page.screenshot({ path: process.env.SHOTS + '/' + name + '.png', fullPage: true })
     }
   }
+  // 練字的題目：空格畫成填空格子，注音寫在格子裡（不能再出現看起來像「口」的「□」）
+  const clue = (text, sound) => page.waitForFunction(([text, sound]) => {
+    const h2 = document.querySelector('.fq-practice h2')?.cloneNode(true)
+    const blanks = [...h2?.querySelectorAll('.fq-blank') ?? []]
+    const sounds = blanks.map(b => b.querySelector('i')?.textContent)
+    blanks.forEach(b => b.replaceWith('□'))
+    return h2?.textContent === text && sounds.length > 0 && sounds.every(s => s === sound)
+  }, [text, sound])
+  const blank = page.locator('.fq-ask .fq-blank')
   const seen = new Set()
+  let blanks = 0
   let examSubject
   let listened = false
   async function answer(wrong = false) {
@@ -457,6 +467,11 @@ try {
       await shot('cups')
     }
     await checkWidth()
+    assert.ok(!(await by('question').innerText()).includes('□'), `${id} 的空格不能畫成「□」`)
+    const gap = q.prompt.includes('□')
+    assert.equal(await blank.count(), gap ? 1 : 0)
+    if (gap) assert.deepEqual(await blank.locator('i').allTextContents(), q.sound ? [q.sound] : [])
+    const before = gap && await blank.boundingBox()
     if (q.kind === 'pick' || q.kind === 'scale') {
       if (wrong) await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
       else await click(q.answer)
@@ -472,8 +487,18 @@ try {
       for (let i = 0; i < m / 5; i++) await click('進 5 分')
     }
     assert.ok(await by('submit').isEnabled())
+    if (gap) {
+      // 選了就填進空格；還沒送出前看不出對錯，格子也不變寬（不會把按鈕推走）
+      const text = await blank.locator('b').innerText()
+      assert.ok(wrong ? text && text !== q.answer : text === q.answer, `${id} 空格裡是「${text}」`)
+      assert.equal(await page.locator('.fq-blank.is-right').count(), 0)
+      const after = await blank.boundingBox()
+      assert.ok(Math.abs(after.width - before.width) < 1 && Math.abs(after.y - before.y) < 1, `${id} 填了字，格子的位置或寬度變了`)
+      if (!blanks++) await shot('blank')
+    }
     await by('submit').click()
     await page.waitForFunction(id => document.querySelector('[data-testid=finals-question]')?.dataset.id !== id || document.querySelector('[data-testid=finals-next]'), id)
+    if (gap && !examSubject) assert.equal(await page.locator('.fq-ask .fq-blank.is-right b').innerText(), q.answer, '回饋時空格裡是正解')
     return id
   }
   await page.getByTestId('candy-map').click()
@@ -503,21 +528,21 @@ try {
   await shot('writing')
   await checkWidth()
   await click('還要練')
-  await page.getByText('吃太多會變□（ㄆㄤˋ）', { exact: true }).waitFor()
+  await clue('吃太多會變□', 'ㄆㄤˋ')
   await click('回選關')
   await by('bonus').click()
-  await page.getByText('吃太多會變□（ㄆㄤˋ）', { exact: true }).waitFor()
+  await clue('吃太多會變□', 'ㄆㄤˋ')
   await click('只練「還要練」的字（1）')
-  await page.getByText('新□服（ㄧ）', { exact: true }).waitFor()
+  await clue('新□服', 'ㄧ')
   await click('對答案')
   await click('我寫對了')
-  await page.getByText('吃太多會變□（ㄆㄤˋ）', { exact: true }).waitFor()
+  await clue('吃太多會變□', 'ㄆㄤˋ')
   await click('第 10 課')
   for (let i = 0; i < 3; i++) {
     await click('對答案')
     await click('我寫對了')
   }
-  await page.getByText('雪□（ㄌㄧˊ）', { exact: true }).waitFor()
+  await clue('雪□', 'ㄌㄧˊ')
   await click('對答案')
   assert.equal(await page.locator('.fq-writing > div').innerText(), '梨')
   await click('我寫對了')
@@ -528,7 +553,7 @@ try {
   await click('第 12 課')
   await click('對答案')
   await click('我寫對了')
-  await page.getByText('小狗餓了，□想吃東西（ㄊㄚ）', { exact: true }).waitFor()
+  await clue('小狗餓了，□想吃東西', 'ㄊㄚ')
   assert.equal(await page.getByText('動物用「牠」。', { exact: true }).count(), 0)
   await click('對答案')
   await page.getByText('動物用「牠」。', { exact: true }).waitFor()
@@ -539,7 +564,7 @@ try {
     assert.equal(await page.locator('.fq-writing > div').innerText(), char)
     await click('我寫對了')
   }
-  await page.getByText('□鴉（ㄨ）', { exact: true }).waitFor()
+  await clue('□鴉', 'ㄨ')
   await checkWidth()
   await click('回選關')
   await by('math').click()
