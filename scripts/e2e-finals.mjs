@@ -162,6 +162,13 @@ async function longFeedback() {
   const foot = await page.locator('.fq-foot').boundingBox()
   // 8615176 在相同尺寸下有 100px 需要往下捲才讀得到。
   assert.ok(why.y + why.height - foot.y <= 100)
+  // 小手機上，孩子選錯的兩道算式也要各自完整。
+  await page.setViewportSize({ width: 360, height: 640 })
+  const sums = await page.locator('.fq-cheer strong').first().evaluate(el =>
+    [...el.querySelectorAll('.fq-word')].filter(word => /^\d+[＋－]\d+＝\d+，?$/.test(word.textContent)).map(word =>
+      new Set(Array.from(word.getClientRects(), rect => Math.round(rect.top))).size))
+  assert.deepEqual(sums, [1, 1])
+  await page.setViewportSize({ width: 390, height: 664 })
   await page.locator('.fq-why').scrollIntoViewIfNeeded()
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
   await page.waitForFunction(() => document.querySelector('.fq-why').getBoundingClientRect().bottom <= document.querySelector('.fq-foot').getBoundingClientRect().top)

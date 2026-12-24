@@ -20,7 +20,7 @@ import type { PlayPages } from '../story/useStoryDirector'
 import { useSpeciesName } from '../../species'
 import { Companion } from './Companion'
 import { Diagram, FinalsTask, hasDiagram } from './FinalsTask'
-import { answerText, AnswerValue, markName, Reading, CorrectAnswer } from './FinalsText'
+import { answerText, AnswerValue, markName, Phrase, Reading, CorrectAnswer } from './FinalsText'
 import { MatchGame, Writing } from './FinalsBonus'
 import { FoodFly, type Flight } from './FinalsFly'
 import { FinalsTrail } from './FinalsTrail'
@@ -285,7 +285,7 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
               <div className="fq-cheer">
                 <strong>{response === step.q.answer
                   ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！'
-                  : <>還差一點！你的答案是<span className={markName(response ?? '') ? 'fq-word' : undefined}>「{answerText(response ?? '')}」。</span></>}</strong>
+                  : <>還差一點！你的答案是<span className={markName(response ?? '') ? 'fq-word' : undefined}>「<Phrase text={answerText(response ?? '')} />」。</span></>}</strong>
                 {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
               </div>
               <div className="fq-cheer">
