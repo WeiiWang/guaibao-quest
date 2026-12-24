@@ -3,10 +3,7 @@ import assert from 'node:assert/strict'
 import { freshApp as setup, launch, openParentTab, touchSender } from './e2e-lib.mjs'
 const browser = await launch()
 async function freshApp(browser, viewport, opts) {
-  const t = await setup(browser, viewport, opts)
-  await t.page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
-  await t.page.evaluate(() => window.dispatchEvent(new Event('gq-time')))
-  return t
+  return setup(browser, viewport, { ...opts, fixedTime: new Date('2026-12-26T12:00:00') })
 }
 const optionName = text => ({ '？': '問號', '。': '句號', '、': '頓號', '！': '驚嘆號', '：': '冒號' })[text] ?? text
 

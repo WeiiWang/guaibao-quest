@@ -192,6 +192,8 @@ export async function freshApp(browser, viewport, opts = {}) {
     })
   }
   const page = await ctx.newPage()
+  // 先裝好時鐘才載入首頁，讓首頁的計時器與清除計時器使用同一套 API。
+  if (opts.fixedTime) await page.clock.setFixedTime(opts.fixedTime)
   if (process.env.E2E_VOICE) {
     const { appendFileSync } = await import('node:fs')
     page.on('console', (m) => {
