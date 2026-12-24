@@ -293,10 +293,10 @@ describe('二上期末野餐', () => {
     const round: Round = plan('zh', 'lesson', emptyProgress(), today, unit)
     for (const id of round.ids.slice(0, 4)) {
       round.answers.push(lookup(id).q.answer)
-      expect((await saveFinals(round, d)).rewards).toEqual([])
+      expect((await saveFinals(round, d, today)).rewards).toEqual([])
     }
     round.answers.push(lookup(round.ids[4]).q.answer)
-    const results = await Promise.all([saveFinals(round, d), saveFinals(round, d)])
+    const results = await Promise.all([saveFinals(round, d, today), saveFinals(round, d, today)])
     expect(results.flatMap(r => r.rewards)).toEqual(['apple'])
     expect((await d.inventory.get('apple'))?.qty).toBe(1)
     expect(earned(unit, (await repo.getSettings())!.finals!)).toBe(5)

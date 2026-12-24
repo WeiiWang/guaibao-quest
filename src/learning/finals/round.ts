@@ -20,6 +20,9 @@ export interface Round {
   answeredOn?: string[]
 }
 export interface FinalsProgress {
+  picnics?: Record<string, Round[]>
+  lights?: string[]
+  hasAnswered?: boolean
   solved: string[]
   missed: string[]
   /** 錯題第一次改對的本地日期，日期過後才可複驗。 */
@@ -50,10 +53,13 @@ export function score(round: Round) {
   return round.answers.filter((a, i) => lookup(round.ids[i]).q.answer === a).length
 }
 
+export const questionGroup = (q: Question) =>
+  q.group ?? (q.clock ? 'clock' : /[ㄅ-ㄩ]/.test(q.answer) ? 'sound' : q.kind)
+
 function groupQueues(questions: Question[], rng: Rng, unit?: Lesson) {
   const groups = new Map<string, Question[]>()
   for (const q of questions) {
-    const category = q.group ?? (q.clock ? 'clock' : /[ㄅ-ㄩ]/.test(q.answer) ? 'sound' : q.kind)
+    const category = questionGroup(q)
     const list = groups.get(category) ?? []
     list.push(q)
     groups.set(category, list)

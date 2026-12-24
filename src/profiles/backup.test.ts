@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { saveFinals, saveWriting } from '../db/finals'
+import { openPicnic, saveFinals, saveWriting } from '../db/finals'
 import { emptyProgress, lookup, plan, reviewState } from '../learning/finals/round'
 import { activeDbName, setActiveDb, getDb, deleteDb } from '../db/db'
 import { BACKUP_FORMAT, BACKUP_VERSION, createBackup, decodeValue, encodeValue, parseBackup, restoreBackup, SCHEMA_VERSION, runPendingDbDeletes, backupFileName, type BackupDeps } from './backup'
@@ -171,6 +171,17 @@ describe('還原', () => {
       const draft = plan('math', 'exam', emptyProgress(), date)
       draft.answers = ['8']
       await saveFinals(draft, getDb(), date)
+      for (const day of ['2026-12-30', '2026-12-31']) {
+        const parts = await openPicnic(day)
+        for (const r of parts) {
+          for (const qid of r.ids) {
+            r.answers.push(lookup(qid).q.answer)
+            await saveFinals(r, getDb(), day, day)
+            if (day === '2026-12-31') break
+          }
+          if (day === '2026-12-31') break
+        }
+      }
       const inventory = await getDb().inventory.toArray()
       const pending = saveWriting('街', false, false)
       setActiveDb(b.dbName)
@@ -180,6 +191,8 @@ describe('還原', () => {
       setActiveDb(a.dbName)
       expect(await getDb().inventory.toArray()).toEqual(inventory)
       const first = (await getDb().settings.get('main'))!.finals!
+      expect(first.lights).toEqual(['2026-12-30'])
+      expect(first.picnics?.['2026-12-31'][0].answers).toHaveLength(1)
       expect(first.writing).toEqual({ 街: 'retry' })
       expect(first.drafts.math?.answeredOn).toEqual([date])
       expect(first.correctedOn).toEqual({ [id]: date })
