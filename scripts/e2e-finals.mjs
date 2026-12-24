@@ -1137,6 +1137,125 @@ async function checkTransitions(viewport, opts) {
   await t.ctx.close()
 }
 
+// 依實際卡片底部判斷應否顯示。另在同一幀切換顯隱，比對主按鈕位置。
+async function readingLinks(page, expected) {
+  const state = await page.locator('.fq-reading').evaluate(async card => {
+    await document.fonts.ready
+    const frames = []
+    for (let i = 0; i < 6; i++) {
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      const links = [...card.querySelectorAll('.fr-link')]
+      frames.push({
+        overflow: card.getBoundingClientRect().bottom + scrollY > innerHeight,
+        labels: links.filter(el => el.getClientRects().length && getComputedStyle(el).visibility === 'visible').map(el => el.textContent),
+      })
+    }
+    const measure = () => {
+      const button = card.querySelector('.fq-send').getBoundingClientRect()
+      return [button.x, button.y, button.width, button.height, card.getBoundingClientRect().height]
+    }
+    const before = measure()
+    card.toggleAttribute('data-fits')
+    const after = measure()
+    card.toggleAttribute('data-fits')
+    return { frames, before, after }
+  })
+  const last = state.frames.at(-1)
+  assert.deepEqual(state.before, state.after, '導覽顯隱不能改變主按鈕位置或卡片高度')
+  // 轉向或字體重排時可以切換一次，不能反覆顯隱。最後三幀的高度判斷和按鈕要一致。
+  const changes = state.frames.filter((frame, i, frames) => i && frame.labels.length !== frames[i - 1].labels.length)
+  assert.ok(changes.length <= 1, JSON.stringify(state.frames))
+  assert.deepEqual(state.frames.at(-3), last)
+  assert.deepEqual(state.frames.at(-2), last)
+  if (expected !== undefined) assert.equal(last.overflow, expected, JSON.stringify(last))
+  const target = await page.locator('.fq-feedback').count() ? '看解法' : '看題目'
+  assert.deepEqual(last.labels, last.overflow ? [target, '再看短文'] : [])
+  return last.overflow
+}
+
+async function readingRotation() {
+  const t = await trip({ width: 820, height: 1180 }, { seen: ['finals-intro'] })
+  const { page, by } = t
+  await t.go()
+  const questions = await page.evaluate(async () =>
+    (await import('/src/learning/finals/round.ts')).lessons.flatMap(l => l.questions).filter(q => q.passageId))
+  assert.equal(questions.length, 24)
+  for (const q of questions) {
+    await page.evaluate(async id => {
+      const { db } = await import('/src/db/db.ts')
+      const { emptyProgress } = await import('/src/learning/finals/round.ts')
+      await db.settings.update('main', { finals: { ...emptyProgress(), missed: [id] } })
+    }, q.id)
+    await by('review').click()
+    await page.locator('.fq-reading').waitFor()
+    assert.equal(await by('question').getAttribute('data-id'), q.id)
+    for (const feedback of [false, true]) {
+      if (feedback) {
+        await t.answer(false)
+        await by('next').waitFor()
+      }
+      for (const [width, height, overflow] of [[820,1180,false],[1180,820,false],[390,664,true],[360,640,true],[820,1180,false]]) {
+        await page.setViewportSize({ width, height })
+        await readingLinks(page, overflow)
+      }
+      if (q === questions[0]) {
+        // 字型改變造成重排，沒有 resize 事件。還原後須再次隱藏。
+        const size = await page.locator('.fr-page p').evaluate(p => getComputedStyle(p).fontSize)
+        const style = await page.addStyleTag({ content: '.fr-page p { font-size: 48px !important }' })
+        const waitForSize = px => page.waitForFunction(s => getComputedStyle(document.querySelector('.fr-page p')).fontSize === s, px)
+        await waitForSize('48px')
+        await readingLinks(page, true)
+        await style.evaluate(el => el.remove())
+        await waitForSize(size)
+        await readingLinks(page, false)
+      }
+    }
+    await page.locator('button.back').click()
+  }
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
+async function readingReviewCount() {
+  const t = await trip({ width: 360, height: 640 }, { seen: ['finals-intro'] })
+  const { page, by } = t
+  await page.evaluate(async () => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress } = await import('/src/learning/finals/round.ts')
+    const missed = ['zh8-read01-1', 'zh8-read01-2', 'zh7-read02-1', 'zh9-read01-1']
+    await db.settings.update('main', { finals: { ...emptyProgress(), missed } })
+  })
+  await t.go()
+  assert.match(await by('review').innerText(), /還有 4 題/)
+  assert.match(await by('zh8').innerText(), /錯題 2 題/)
+  await by('review').click()
+  // 四題分屬三篇，第一輪全錯。第二輪全對仍有同篇另一題，第三輪才練完。
+  for (const [count, remaining] of [[3, 4], [3, 1], [1, 0]]) {
+    const stories = new Set()
+    for (let i = 0; i < count; i++) {
+      await by('question').waitFor()
+      assert.equal(await page.locator('.fq-track i').count(), count)
+      const q = await t.answer(remaining !== 4)
+      stories.add(q.passageId)
+      await by('next').click()
+    }
+    assert.equal(stories.size, count)
+    await by('result').waitFor()
+    const button = by('result').getByRole('button', { name: /繼續練/ })
+    if (remaining) {
+      assert.equal(await button.innerText(), `繼續練錯題（還有 ${remaining} 題）`)
+      await button.click()
+    } else {
+      assert.equal(await button.count(), 0)
+      await page.getByText('回去選關', { exact: true }).click()
+      assert.ok(await by('review').isDisabled())
+      assert.match(await by('review').innerText(), /明天再考 4 題/)
+    }
+  }
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 async function readingPractice() {
   const t = await trip({ width: 390, height: 664 }, { seen: ['finals-intro'] })
   const { page, by } = t
@@ -1149,7 +1268,7 @@ async function readingPractice() {
     return stories[lookup(id).q.passageId].passage
   }, id)
   await t.go()
-  assert.match(await by('zh8').innerText(), /再練 1 題/)
+  assert.match(await by('zh8').innerText(), /錯題 1 題/)
   await by('review').click()
   const article = page.locator('.fr-page')
   const options = page.locator('.fr-choices button')
@@ -1169,9 +1288,10 @@ async function readingPractice() {
     const a = await article.boundingBox(), b = await ask.boundingBox()
     assert.ok(width === 1180 ? a.x + a.width <= b.x : a.y + a.height <= b.y + 1)
     assert.ok(await article.locator('p').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 20))
-    if (width !== 1180) await article.getByText('看題目').click()
+    const links = await readingLinks(page, width <= 390)
+    if (links) await article.getByText('看題目').click()
     await page.getByRole('button', { name: wrong, exact: true }).click()
-    if (width !== 1180) {
+    if (links) {
       await page.getByText('再看短文').click()
       assert.ok((await article.boundingBox()).y >= -1)
       await article.getByText('看題目').click()
@@ -1238,8 +1358,7 @@ async function readingFeedback() {
       const { ctx, page, by, errors } = await practiceCase(browser, id, { width, height })
       const q = await page.evaluate(async id => (await import('/src/learning/finals/round.ts')).lookup(id).q, id)
       const article = page.locator('.fr-page')
-      const stacked = width !== 1180
-      if (stacked) await article.getByText('看題目').click()
+      if (await readingLinks(page)) await article.getByText('看題目').click()
       const choice = right ? q.answer : q.options.find(value => value !== q.answer)
       await page.getByRole('button', { name: choice, exact: true }).click()
       await by('submit').click()
@@ -1267,7 +1386,7 @@ async function readingFeedback() {
       const y = await visible()
       if (width === 1180 || width === 820) assert.equal(y, 0)
       if (width <= 390) assert.ok(y > 0)
-      if (stacked) {
+      if (await readingLinks(page)) {
         await page.getByText('再看短文', { exact: true }).click()
         assert.ok((await article.boundingBox()).y >= -1)
         assert.equal((await article.locator('mark').allTextContents()).join(''), q.evidence.replaceAll('……', ''))
@@ -1302,6 +1421,8 @@ async function scrollHint() {
 
 try {
   await readingPractice()
+  await readingReviewCount()
+  await readingRotation()
   await readingFeedback()
   await scrollHint()
   await revisitReport()

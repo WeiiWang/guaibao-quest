@@ -217,7 +217,7 @@ function Summary({ round, rewards, start, leave, remaining, waiting, voiceOn }: 
         <span key={i}><Art name={'food-' + f} size={46} />{foodName(f)}已放進背包</span>)}</div>}
       <div className="adv-actions">
         {won && <button className="adv-btn primary" onClick={leave} data-testid="finals-onward">前往下一站</button>}
-        {remaining > 0 && (!perfect || more) && <button className={`adv-btn ${won ? '' : 'primary'}`} onClick={() => start('review')}>{more ? `繼續練剩下 ${remaining} 題` : '重練錯題'}</button>}
+        {remaining > 0 && (!perfect || more) && <button className={`adv-btn ${won ? '' : 'primary'}`} onClick={() => start('review')}>{more ? `繼續練錯題（還有 ${remaining} 題）` : '重練錯題'}</button>}
         <button className="adv-btn" onClick={() => start(round.mode === 'review' ? 'mix' : round.mode, lookup(round.ids[0]).lesson)}>
           {round.mode === 'review' ? '綜合練習' : exam ? '再挑戰一次' : '再玩一回'}
         </button>
@@ -263,19 +263,36 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
   const finished = round && index === round.ids.length
   const exam = round?.mode === 'exam'
   const readingHeading = useRef<HTMLHeadingElement>(null)
+  const questionId = round?.ids[index]
   const verdictId = useId()
   const answerId = useId()
   useLayoutEffect(() => {
     const heading = readingHeading.current
-    if (!feedback || !heading) return
-    // 上下排超出一頁才移到題目，保留完整的左右排和放得下的直向版面。
+    if (!heading) return
     const card = heading.closest('.fq-reading')!
-    const stacked = card.querySelector('.fr-page')!.getBoundingClientRect().bottom <= heading.getBoundingClientRect().top
-    heading.focus({ preventScroll: true })
-    if (stacked && card.getBoundingClientRect().bottom + window.scrollY > window.innerHeight) {
-      heading.scrollIntoView({ block: 'start' })
-    } else window.scrollTo(0, 0)
-  }, [feedback])
+    const screen = card.closest('.screen')!
+    // 相對頁首量到卡片底部，不受捲動和進場動畫影響。字型換行也會觸發重算。
+    const measure = () => {
+      const bottom = card.getBoundingClientRect().bottom - screen.getBoundingClientRect().top
+      card.toggleAttribute('data-fits', bottom <= window.innerHeight)
+    }
+    const observer = new ResizeObserver(measure)
+    observer.observe(card)
+    observer.observe(screen.querySelector('.screen-header')!)
+    window.addEventListener('resize', measure)
+    measure()
+    if (feedback) {
+      const stacked = card.querySelector('.fr-page')!.getBoundingClientRect().bottom <= heading.getBoundingClientRect().top
+      heading.focus({ preventScroll: true })
+      if (stacked && !card.hasAttribute('data-fits')) heading.scrollIntoView({ block: 'start' })
+      else window.scrollTo(0, 0)
+    }
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', measure)
+      card.removeAttribute('data-fits')
+    }
+  }, [feedback, questionId])
   useEffect(() => {
     if (!feedback || !readingHeading.current) window.scrollTo(0, 0)
     return cancelSpeech

@@ -150,7 +150,7 @@ export function FinalsTrail({ subject, progress, missed, walkFrom, onArrive, onS
                 {[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= n ? 'lit' : ''} />)}
                 {won ? '食物已拿到' : `食物 ${n}/5`}
               </span>
-              {count > 0 && <small className="fq-redo">再練 {count} 題</small>}
+              {count > 0 && <small className="fq-redo">錯題 {count} 題</small>}
             </span>
           </button>
         )

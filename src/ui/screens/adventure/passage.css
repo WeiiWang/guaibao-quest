@@ -41,6 +41,8 @@
 .fq-reading .fr-short { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .fq-reading .fr-choices button { min-height: 54px; padding: 6px; font-size: 1.3rem; }
 .fq-reading .fr-link.adv-btn { min-height: 44px; padding: 4px 12px; font-size: 1.05rem; --b: #fffdf5; --bd: #91bda6; }
+/* 保留按鈕的位置，避免顯隱改變卡片高度和確定鍵位置。 */
+.fq-reading[data-fits] .fr-link { visibility: hidden; }
 .fq-reading .fq-buddy.companion { display: none; }
 .fq-reading .fq-why { line-height: max(2em, 46px); }
 @media (max-width: 620px) {
@@ -71,7 +73,6 @@
   .fq-reading .fq-ask, .fq-reading .fq-work, .fq-reading .fq-foot, .fq-reading .fq-explain { grid-column: 2; }
   .fq-reading .fr-choices:not(.fr-short) { grid-template-columns: minmax(0, 1fr); }
   .fq-reading .fq-feedback { display: contents; }
-  .fq-reading .adv-btn.fr-link { display: none; }
 }
 @media (max-width: 620px) {
   /* 捲動中遮住按鈕下方的選項，捲到底時沿卡片圓角裁掉底色。 */
