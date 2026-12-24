@@ -14,9 +14,9 @@ it('按本地日期分科，當天和考後不出題', () => {
   expect(examLabel('math')).toBe('1/13（三）')
   const dates = [day, '2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14']
   expect(dates.map(date => schedule(date))).toEqual([
-    { zh: 5, math: 5, note: '離國語考試還有 2 天' },
-    { zh: 10, math: 0, note: '明天考國語' },
-    { zh: 0, math: 10, note: '今天考國語，加油！明天考數學' },
+    { zh: 5, math: 5, note: '離國語考試還有 2 天。' },
+    { zh: 10, math: 0, note: '明天考國語。' },
+    { zh: 0, math: 10, note: '今天考國語，加油！明天考數學。' },
     { zh: 0, math: 0, note: '數學考試加油！' },
     { zh: 0, math: 0, note: '考完了，你好棒！' },
   ])

@@ -489,7 +489,7 @@ async function journey() {
   await noWalk(t)
   assert.equal(await at(t), 'zh8')
   // 看過的站不再演；拿到食物的站再練，不再有收尾
-  await by('zh7').click()
+  await enterAndRead(by('zh7'))
   await by('question').waitFor()
   assert.equal(await page.getByTestId('story').count(), 0)
   await t.answer(false)
@@ -652,8 +652,15 @@ async function oldSaves() {
     await t.go()
     await t.page.waitForTimeout(500)
     assert.equal(await t.page.getByTestId('story').count(), 0, '大結局不自動重播')
+    await t.page.evaluate(async () => {
+      const { db } = await import('/src/db/db.ts')
+      await db.settings.update('main', { 'finals.lights': ['2026-12-25'] })
+    })
     await t.by('picnic').click()
     await t.story('finals.finale.1')
+    const night = t.page.getByTestId('picnic-night')
+    await night.waitFor()
+    assert.match(await night.ariaSnapshot(), /亮了 1 個小燈/)
     await t.skip()
     assert.equal(await t.by('trail').count(), 1)
     assert.deepEqual(t.errors, [])
@@ -663,7 +670,7 @@ async function oldSaves() {
     // 差最後一題：拿到第 11 份、走到野餐會，再演大結局
     const t = await trip({ width: 390, height: 664 }, { done: all.slice(1), partial: { zh7: 4 }, seen: ['finals-intro', 'finals-zh7'] })
     await t.go()
-    await t.by('zh7').click()
+    await enterAndRead(t.by('zh7'))
     let won = false
     for (let i = 0; i < FOODS; i++) {
       await t.answer()
@@ -689,7 +696,7 @@ async function leftTurn() {
   for (const [width, height, id, before, goal] of [[390, 664, 'zh10', ['zh7', 'zh8', 'zh9'], 'zh11'], [820, 1180, 'zh12', ['zh7', 'zh8', 'zh9', 'zh10', 'zh11'], 'picnic']]) {
     const t = await trip({ width, height }, { done: before, partial: { [id]: 4 }, seen: ['finals-intro', 'finals-' + id] })
     await t.go()
-    await t.by(id).click()
+    await enterAndRead(t.by(id))
     for (let i = 0; i < FOODS; i++) {
       await t.answer()
       await t.by('next').click()
@@ -722,7 +729,7 @@ async function leftTurn() {
 async function calmAndQuiet() {
   const t = await trip({ width: 390, height: 664 }, { partial: { zh7: 4 }, seen: ['finals-intro'], voiceOn: false, ctxOpts: { reducedMotion: 'reduce' } })
   await t.go()
-  await t.by('zh7').click()
+  await enterAndRead(t.by('zh7'))
   await t.story('finals.zh7.enter')
   await t.skip()
   for (let i = 0; i < FOODS; i++) {
@@ -743,6 +750,12 @@ async function calmAndQuiet() {
   await t.ctx.close()
 }
 
+// 等原位置的連點保護結束再選答案。menuTaps 另外驗證半秒內的連點。
+async function enterAndRead(button) {
+  await button.click()
+  await button.page().waitForTimeout(550)
+}
+
 async function dailyPicnic() {
   const t = await trip({ width: 390, height: 664 }, { seen: ['finals-intro'], done: ['zh7','zh8','zh9','zh10'] })
   const { page, by, settings } = t
@@ -751,7 +764,8 @@ async function dailyPicnic() {
   await page.waitForTimeout(300)
   assert.ok(await page.locator('.fq-subjects').evaluate(el => el.getBoundingClientRect().bottom <= innerHeight))
   assert.ok(await start.evaluate(el => el.getBoundingClientRect().top >= 0))
-  await start.click()
+  assert.match(await page.getByTestId('picnic-card').ariaSnapshot(), /0 個小燈/)
+  await enterAndRead(start)
   await by('question').waitFor()
   const day = '2026-12-26'
   const parts = (await settings()).finals.picnics[day]
@@ -760,18 +774,26 @@ async function dailyPicnic() {
       await page.reload()
       await start.waitFor()
       assert.match(await start.innerText(), /接著做 2\/10/)
-      await start.click()
+      await enterAndRead(start)
     }
     if (i === 5) {
       await page.getByTestId('picnic-break').getByText('接著做數學 5 題').click()
       await page.evaluate(async () => (await import('/src/domain/clock.ts')).shiftClock(86400000))
     }
     assert.equal((await t.answer(i !== 0)).id, id)
+    if (i === 4) assert.equal(await by('next').innerText(), '下一步')
     await by('next').click()
   }
   const done = page.getByTestId('picnic-done')
   await done.waitFor()
-  assert.match(await done.innerText(), /今天答對 9 題/)
+  assert.match(await done.ariaSnapshot(), /小燈亮了！共 1 個/)
+  const message = done.locator(':scope > b')
+  assert.equal(await message.innerText(), '今天答對 9 題。\n你把 10 題都做完了，好棒！')
+  assert.equal(await message.evaluate(el => {
+    const range = document.createRange()
+    range.selectNodeContents(el)
+    return new Set([...range.getClientRects()].filter(r => r.width).map(r => Math.round(r.top))).size
+  }), 2, '兩句各佔一行')
   assert.equal(await done.locator('.fq-corrections article').count(), 1)
   assert.deepEqual((await settings()).finals.lights, [day])
   await done.getByText('再練別的').click()
@@ -787,6 +809,25 @@ async function homePicnic() {
   const map = page.getByTestId('candy-map')
   const back = () => page.getByRole('button', { name: '回首頁', exact: true }).click()
   assert.equal(await entry.count(), 0)
+  // 舊版只有未交卷的考卷草稿，還沒有 hasAnswered 或練習紀錄。
+  for (const subject of ['zh', 'math']) {
+    await page.evaluate(async subject => {
+      const { db } = await import('/src/db/db.ts')
+      const { emptyProgress, plan, lookup } = await import('/src/learning/finals/round.ts')
+      const finals = emptyProgress()
+      const draft = plan(subject, 'exam', finals, '2026-12-26')
+      draft.answers = draft.ids.slice(0, 10).map(id => lookup(id).q.answer)
+      finals.drafts[subject] = draft
+      await db.settings.update('main', { finals })
+    }, subject)
+    await entry.waitFor()
+    assert.match(await entry.innerText(), /還沒開始/)
+    await page.evaluate(async subject => {
+      const { db } = await import('/src/db/db.ts')
+      await db.settings.update('main', { ['finals.drafts.' + subject + '.answers']: [] })
+    }, subject)
+    await entry.waitFor({ state: 'detached' })
+  }
   await page.evaluate(async () => {
     const { db } = await import('/src/db/db.ts')
     const { emptyProgress } = await import('/src/learning/finals/round.ts')
@@ -865,7 +906,32 @@ async function tapTwice(page, button, checkTransition = false) {
   }), 1, '連點不能穿過換頁')
 }
 
+async function menuTaps() {
+  const t = await trip({ width: 390, height: 664 }, {
+    seen: ['finals-intro', 'finals-zh7'], ctxOpts: { hasTouch: true, reducedMotion: 'reduce' },
+  })
+  const { page, by } = t
+  await t.go()
+  for (const label of ['出發', '接著做', '課卡']) {
+    const button = label === '課卡' ? by('zh7') : page.getByTestId('picnic-go')
+    if (label !== '課卡') await button.filter({ hasText: label }).waitFor()
+    await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    await tapTwice(page, button, true)
+    await by('question').waitFor()
+    assert.ok(await by('submit').isDisabled(), label + '連點後題目要空白')
+    if (label === '出發') {
+      await page.waitForTimeout(550)
+      await t.answer()
+      await by('next').waitFor()
+    }
+    await page.locator('button.back').click()
+  }
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 async function touchSafety() {
+  await menuTaps()
   const opts = { seen: ['finals-intro'], ctxOpts: { hasTouch: true, reducedMotion: 'reduce' } }
   for (const [width, height] of [[360, 640], [390, 664], [621, 900]]) {
     const t = await trip({ width, height }, opts)
@@ -993,7 +1059,7 @@ async function checkTransitions(viewport, opts) {
   assert.deepEqual(await layout(), empty)
   assert.equal((await t.settings()).finals.drafts.zh.answers.length, 1)
   await page.locator('button.back').click()
-  await page.getByTestId('picnic-go').click()
+  await enterAndRead(page.getByTestId('picnic-go'))
   for (let i = 3; i < 10; i++) {
     if (i === 5) await tapTwice(page, page.getByTestId('picnic-break').locator('button.primary'), true)
     await by('question').waitFor()
@@ -1005,7 +1071,18 @@ async function checkTransitions(viewport, opts) {
     if (!tablet) assert.deepEqual(await center(by('submit')), position)
     const submitPos = await center(by('submit'))
     if (i === 3) await tapTwice(page, by('submit'), true)
-    else await by('submit').click()
+    else if (i === 4) {
+      await page.touchscreen.tap(...submitPos)
+      await by('next').waitFor()
+      const point = tablet ? await center(by('next')) : submitPos
+      for (let n = 0; n < 3; n++) {
+        await page.waitForTimeout(300)
+        await page.touchscreen.tap(...point)
+      }
+      await page.waitForTimeout(250)
+      assert.equal(await by('question').getAttribute('data-id'), 'zh7-5')
+      assert.equal(await by('next').getAttribute('aria-disabled'), 'true', '最後一下後還不到半秒')
+    } else await by('submit').click()
     const next = by('next')
     await next.waitFor()
     if (!tablet) assert.deepEqual(await center(next), position)
@@ -1218,7 +1295,7 @@ try {
   }
   await page.getByText('五顆都採到了！').waitFor()
   await click('回選關')
-  await by('math8').click()
+  await enterAndRead(by('math8'))
   for (let i = 0; i < 5; i++) {
     await answer()
     await by('next').click()
@@ -1228,7 +1305,7 @@ try {
   await click('前往下一站')
   await by('zh').click()
   await page.setViewportSize({ width: 1024, height: 768 })
-  await by('zh7').click()
+  await enterAndRead(by('zh7'))
   for (let i = 0; i < 5; i++) {
     await answer()
     await by('next').click()

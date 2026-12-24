@@ -392,21 +392,61 @@ try {
     await ctx.close()
   }
 
-  // 尚未送卡就重新進入夜間房間時，等待醒來，不能用許願指令把寵物叫醒。
-  {
-    const { ctx, page } = await freshApp(browser, VP, { rand: 0.9, decor: ['decor-ball'], tod: 'night' })
-    await page.clock.setFixedTime(new Date('2026-12-26T12:00:00'))
-    await page.getByTestId('wish-bubble').waitFor()
-    await page.getByRole('button', { name: /佈置/ }).click()
-    await page.locator('[data-dock-item=decor-ball]').click()
-    await page.locator('[data-placed=decor-ball]').waitFor()
-    await page.getByRole('button', { name: /完成/ }).click()
-    const sleeping = await sample(page, 1600, 60)
-    check('夜裡保留願望，不叫醒寵物', sleeping.every(r => r.asleep === 'true' && r.anim !== 'dance'))
-    await pmSetTod(page, 'day')
-    const morning = await sample(page, 5000, 60)
-    check('早上再演許願舞並送回憶卡', has(morning, r => r.anim === 'dance') &&
-      await page.locator('[data-testid=memory-pop][data-card="wish:w-ball"]').count() === 1)
+  // 睡著也能實現願望。小床讓寵物睡著後重進佈置，不能卡住自己的送卡計時。
+  for (const [hour, item, action] of [
+    [21, 'ball', '等牠自己醒來'], [21, 'ball', '摸醒'], [21, 'ball', '等到早上'],
+    [21, 'bed', '夜裡擺床'], [15, 'bed', '白天擺床'], [15, 'bed', '再進佈置'],
+  ]) {
+    const wish = 'w-' + item
+    const { ctx, page, errors } = await freshApp(browser, VP, {
+      rand: 0.9, tod: 'auto', fixedTime: new Date(2026, 11, 4, hour), decor: ['decor-' + item],
+    })
+    if (item === 'bed') {
+      await idb(page, db => new Promise(resolve => {
+        const tx = db.transaction('settings', 'readwrite')
+        const settings = tx.objectStore('settings')
+        const wishDone = ['w-ball', 'w-plant', 'w-clock', 'w-fishbowl', 'w-beanbag', 'w-table']
+        settings.get('main').onsuccess = e => settings.put({
+          ...e.target.result, play: { wishDone, wishActive: 'w-bed', wishSaid: 'w-bed' },
+        })
+        tx.oncomplete = () => resolve(1)
+      }))
+      await page.reload()
+    }
+    await page.locator('[data-wish="' + wish + '"]').waitFor()
+    const edit = page.getByRole('button', { name: /佈置/ })
+    const finish = page.getByRole('button', { name: /完成/ })
+    const sleeping = page.locator('[data-testid=pet][data-asleep=true]')
+    check(action + '：起始日夜正確', (await sleeping.count()) === Number(hour === 21))
+    await edit.click()
+    await page.locator('[data-dock-item=decor-' + item + ']').click()
+    await page.locator('[data-placed=decor-' + item + ']').waitFor()
+    await finish.click()
+    if (action === '摸醒') {
+      await clickPet(page, 1)
+      // 和原版一樣，摸醒的呵欠優先於跳舞，仍要準時送卡。
+      check('手動摸醒有打呵欠', !(await sleeping.count()) && await petAttr(page, 'data-anim') === 'yawn')
+    } else if (item === 'bed') {
+      await sleeping.waitFor({ timeout: 3000 })
+      if (action === '再進佈置') {
+        await edit.click()
+        await finish.click()
+      }
+    } else {
+      await page.locator('[data-testid=pet][data-anim=dance]:not([data-asleep])').waitFor({ timeout: 3000 })
+    }
+    await page.locator('[data-testid=memory-pop][data-card="wish:' + wish + '"]').waitFor({ timeout: 7000 })
+    await sleeping.waitFor({ state: 'detached', timeout: 2000 })
+    if (action === '等到早上') {
+      await page.clock.setFixedTime(new Date(2026, 11, 5, 7, 30))
+      await page.evaluate(() => window.dispatchEvent(new Event('gq-time')))
+      await page.waitForTimeout(5000)
+    }
+    const play = await idb(page, db => new Promise(resolve => {
+      db.transaction('settings').objectStore('settings').get('main').onsuccess = e => resolve(e.target.result.play)
+    }))
+    check(action + '：完成願望且只送一次卡', play.wishDone.includes(wish) &&
+      play.wishLog.filter(entry => entry.id === wish).length === 1 && !errors.length, errors.join(' | '))
     await ctx.close()
   }
 

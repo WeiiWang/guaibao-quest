@@ -18,7 +18,7 @@ export function Lamp() {
 
 export function NightLights() {
   const count = useLiveQuery(async () => (await db.settings.get('main'))?.finals?.lights?.length ?? 0)
-  return count ? <div className="pd-night" data-testid="picnic-night"><Lamp />亮了 {count} 盞燈</div> : null
+  return count ? <div className="pd-night" data-testid="picnic-night"><Lamp />亮了 {count} 個小燈</div> : null
 }
 
 export function PicnicCard({ today, progress, start, busy }: {
@@ -32,7 +32,7 @@ export function PicnicCard({ today, progress, start, busy }: {
   return <section className="pd-today" data-testid="picnic-card">
     <div className="pd-heading">
       <h2>今天的野餐</h2>
-      <span><Lamp />{lights} 盞燈</span>
+      <span><Lamp />{lights} 個小燈</span>
     </div>
     <b className="pd-note">{note}</b>
     {!!(zh + math) && <>

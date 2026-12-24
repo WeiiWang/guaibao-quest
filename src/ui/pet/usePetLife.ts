@@ -668,7 +668,7 @@ export function usePetLife(p: PetLifeParams) {
     playBall,
     busyForWish: () => {
       const scene = sceneRef.current?.scene
-      return asleepRef.current || scene?.id === 'ballPlay' || scene?.kind === 'eat'
+      return scene?.id === 'ballPlay' || scene?.kind === 'eat'
     },
     cancelIdle,
     runCommand,

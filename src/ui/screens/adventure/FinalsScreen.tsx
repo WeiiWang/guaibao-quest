@@ -42,32 +42,46 @@ const repeatMs = 500
 // 只攔下原位置的連點，不阻擋打兩個相同數字、按鍵盤或存檔失敗時重試。
 function guardRepeat(e: ReactMouseEvent) {
   if (!e.detail || !(e.target instanceof Element)) return
-  const button = e.target.closest('button.fq-send, .pd-recap button.adv-btn, .fq-summary button.adv-btn')
+  const button = e.target.closest(
+    'button.fq-send, .pd-recap button.adv-btn, .fq-summary button.adv-btn, .pd-today button, button.fq-stop:not(.fq-end)',
+  )
   if (!button || button.matches('[aria-disabled=true], :disabled')) return
   const { clientX, clientY } = e
+  let timer = window.setTimeout(clear, repeatMs)
   function clear() {
+    window.clearTimeout(timer)
     window.removeEventListener('pointerdown', block, true)
     window.removeEventListener('click', block, true)
   }
   const block = (event: MouseEvent) => {
     if (button.isConnected || (event.type === 'click' && !event.detail)) return
     if (Math.hypot(event.clientX - clientX, event.clientY - clientY) > 24) return clear()
+    // 解說按鈕自己重算等待時間，讓畫面和真正能按的時間一致。
+    if (event.target instanceof Element && event.target.closest('.fq-send[aria-disabled=true]')) return clear()
+    window.clearTimeout(timer)
+    timer = window.setTimeout(clear, repeatMs)
     event.preventDefault()
     event.stopImmediatePropagation()
   }
   window.addEventListener('pointerdown', block, true)
   window.addEventListener('click', block, true)
-  window.setTimeout(clear, repeatMs)
 }
 
 function FeedbackNext({ label, onNext }: { label: string; onNext: () => void }) {
   const [ready, setReady] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  const restart = () => setAttempt(n => n + 1)
   useEffect(() => {
     const timer = window.setTimeout(() => setReady(true), repeatMs)
     return () => window.clearTimeout(timer)
-  }, [])
+  }, [attempt])
   return <button className="adv-btn primary fq-send" data-testid="finals-next" aria-disabled={!ready}
-    onClick={() => { if (ready) onNext() }}>{label}</button>
+    onPointerDown={ready ? undefined : restart}
+    onClick={e => {
+      if (ready) return onNext()
+      e.stopPropagation()
+      restart()
+    }}>{label}</button>
 }
 
 function Listen({ text, label }: { text: string; label: string }) {
@@ -147,8 +161,8 @@ function PicnicBreak({ parts, next, home, leave, count }: {
   const correct = parts.reduce((sum, r) => sum + score(r), 0)
   return <section className="fq-paper fq-summary pd-recap" data-testid="picnic-done">
     <Lamp />
-    <h2>小燈亮了！共 {count} 盞</h2>
-    <b>今天答對 {correct} 題。{correct === 10 ? '全部答對了！' : '你把 10 題都做完了，好棒！'}</b>
+    <h2>小燈亮了！共 {count} 個</h2>
+    <b>今天答對 {correct} 題。<br />{correct === 10 ? '全部答對了！' : '你把 10 題都做完了，好棒！'}</b>
     <div className="adv-actions">
       <button className="adv-btn primary" onClick={home}>回家</button>
       <button className="adv-btn" onClick={leave}>再練別的</button>
@@ -422,7 +436,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
               {review.waiting.includes(step.q.id) && <strong>今天答對了，明天再答對一次就過關！</strong>}
             </div>
             <div className="fq-foot">
-              <FeedbackNext label={last ? picnic && currentPart(picnic.parts) !== -1 ? '國語做完了' : '看成果' : '下一題'} onNext={() => {
+              <FeedbackNext label={last ? picnic && currentPart(picnic.parts) !== -1 ? '下一步' : '看成果' : '下一題'} onNext={() => {
                 setFeedback(false)
                 if (last) playSfx('reward', soundOn)
               }} />

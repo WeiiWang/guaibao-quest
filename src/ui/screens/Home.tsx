@@ -136,7 +136,10 @@ export function Home({ childName, now, go, initialEdit, initialWardrobe }: Props
   // 展示由 RoomView（禮物）與下面的新招慶祝負責，依序出現不會同時跳出
   const today = localDateStr(now)
   const progress = settings?.finals
-  const showPicnic = today <= exams.zh && progress && !!(progress.hasAnswered || progress.solved.length || progress.missed.length)
+  const showPicnic = today <= exams.zh && progress && !!(
+    progress.hasAnswered || progress.solved.length || progress.missed.length ||
+    progress.drafts?.zh?.answers.length || progress.drafts?.math?.answers.length
+  )
   const complete = progress?.lights?.includes(today)
   const n = answered(progress?.picnics?.[today] ?? [])
   const celebrateGrowth = useCelebrate()
