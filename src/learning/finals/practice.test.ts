@@ -131,6 +131,12 @@ for (const u of [curriculum.math[1], curriculum.math[3]]) {
     } else {
       expect(fifth).toBeUndefined()
       expect(q.prompt).toContain('相差多少')
+      const x = a * left, y = a * fourth
+      const gap = Math.abs(left - fourth)
+      expect(numbers(q.why)).toEqual([
+        a, left, x, a, fourth, y, Math.max(x, y), Math.min(x, y), Math.abs(diff), Math.abs(diff),
+        a, Math.max(left, fourth), Math.min(left, fourth), gap, gap, a, a, gap, a * gap,
+      ])
     }
     expect(Number(q.answer)).toBe(Math.abs(diff) / (count ? a : 1))
   })

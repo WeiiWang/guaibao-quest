@@ -50,7 +50,7 @@ function multiples(a: number, left: number, right: number, count: boolean): Task
   return {
     group: 'multiple-value',
     ...numeric(`算出 ${a} 的 ${left} 倍和 ${a} 的 ${right} 倍。兩個答案相差多少？`, a * gap,
-      `先算相差幾個 ${a}，${large}－${small}＝${gap}。再算 ${gap} 個 ${a} 是多少，${a} × ${gap} ＝ ${a * gap}。兩個答案相差 ${a * gap}。`),
+      `${a} 的 ${left} 倍是 ${a * left}，${a} 的 ${right} 倍是 ${a * right}。${a * large}－${a * small}＝${a * gap}。兩個答案相差 ${a * gap}。也可以先算相差幾個 ${a}。${large}－${small}＝${gap}，相差 ${gap} 個 ${a}。${a} × ${gap} ＝ ${a * gap}。`),
   }
 }
 
