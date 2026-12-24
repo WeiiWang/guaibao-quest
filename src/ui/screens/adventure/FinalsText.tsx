@@ -1,3 +1,4 @@
+import type { Question } from '../../../learning/finals/question'
 import type { CSSProperties } from 'react'
 import { askFrom, clauses, sentences, words } from './lineBreaks'
 
@@ -7,7 +8,7 @@ export interface Fill { sound?: string; text?: string; right?: boolean; widest?:
 /** 題庫用「□」記空格，但畫出來跟國字「口」一樣，孩子會唸成「口」，所以畫面上一律換成填空格子。 */
 function Blank({ sound, text, right, widest = 1 }: Fill) {
   return <span className={`fq-blank ${text ? 'is-filled' : ''} ${right ? 'is-right' : ''}`} role="img" data-sound={sound}
-    aria-label={text || (sound ? `空格，讀${sound}` : '空格')} style={{ '--n': widest } as CSSProperties}>
+    aria-label={sound ? `${text || '空格'}，注音${sound}` : text || '空格'} style={{ '--n': widest } as CSSProperties}>
     {sound && <i>{sound === 'ㄧ' && <small>注音 </small>}{sound}</i>}{text && <b>{text}</b>}
   </span>
 }
@@ -28,4 +29,15 @@ export function Reading({ text, ask = false, fill }: { text: string; ask?: boole
     <span key={i} className={`fq-line ${from < 0 ? '' : i < from ? 'is-given' : 'is-ask'}`}>
       {clauses(line).map((c, j) => <span key={j} className="fq-clause"><Phrase text={c} fill={fill} /></span>)}
     </span>)}</>
+}
+
+export function CorrectAnswer({ q }: { q: Question }) {
+  return <strong className="fq-answer">
+    <span className="fq-label">正確答案 </span>
+    {q.correction
+      ? <span className="fq-fix" role="img" aria-label={`把「${q.answer}」改成「${q.correction}」`}>
+          <s className="fq-mistake">{q.answer}</s> → <b>{q.correction}</b>
+        </span>
+      : <Reading text={q.answer} />}
+  </strong>
 }

@@ -4,7 +4,7 @@ import { pick, type Lesson, type Task } from './question'
 function proof(sentence: string, word: string, right: string, wrong: string, b: string, c: string): Task {
   const prompt = '「' + sentence.replace(right, wrong) + '」這句話有一個錯字，是哪一個字？'
   const why = '把「' + wrong + '」改成「' + right + '」，正確的詞是「' + word + '」。' + sentence
-  return { ...pick(prompt, wrong, b, c, why), group: 'proofread' }
+  return { ...pick(prompt, wrong, b, c, why), group: 'proofread', correction: right }
 }
 
 function radical(char: string, part: string, b: string, c: string, hint: string): Task {

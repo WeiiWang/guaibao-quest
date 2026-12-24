@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { currentStop, nextStop, PICNIC, stopDone, stopOf, stopsDone } from '../../../learning/finals/journey'
 import type { Lesson, Subject } from '../../../learning/finals/question'
-import { curriculum, earned, goal, lessons, solvedCount, type FinalsProgress } from '../../../learning/finals/round'
+import { curriculum, earned, goal, lessons, type FinalsProgress } from '../../../learning/finals/round'
 import { Art } from '../../components/Art'
 import { useToast } from '../../hooks'
 import { Companion } from './Companion'
@@ -145,7 +145,6 @@ export function FinalsTrail({ subject, progress, missed, walkFrom, onArrive, onS
               <Art name={'food-' + u.food} alt="" className="fq-food" />
               <small>第 {u.number} {subject === 'zh' ? '課' : '單元'}</small>
               <b>{u.title}</b>
-              <small className="fq-coverage">答對過 {solvedCount(u, progress)}／{u.questions.length} 題</small>
               <span className="fq-dots" aria-label={`食物進度 ${n}／${goal}`}>
                 {[1, 2, 3, 4, 5].map(i => <i key={i} className={i <= n ? 'lit' : ''} />)}
                 {won ? '食物已拿到' : `食物 ${n}/5`}

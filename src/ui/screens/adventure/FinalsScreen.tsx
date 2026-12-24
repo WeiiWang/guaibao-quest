@@ -20,7 +20,7 @@ import type { PlayPages } from '../story/useStoryDirector'
 import { useSpeciesName } from '../../species'
 import { Companion } from './Companion'
 import { Diagram, FinalsTask, hasDiagram } from './FinalsTask'
-import { Reading } from './FinalsText'
+import { Reading, CorrectAnswer } from './FinalsText'
 import { MatchGame, Writing } from './FinalsBonus'
 import { FoodFly, type Flight } from './FinalsFly'
 import { FinalsTrail } from './FinalsTrail'
@@ -134,7 +134,7 @@ function Summary({ round, rewards, start, leave, remaining, waiting, voiceOn }: 
             <b className="fq-again"><Reading text={q.prompt} ask fill={{ sound: q.sound }} /></b><Diagram q={q} />
             <div className="fq-explain">
               <span className="fq-yours">你的答案 <Reading text={round.answers[i]} /></span>
-              <strong className="fq-answer">正確答案 <Reading text={q.answer} /></strong>
+              <CorrectAnswer q={q} />
               <p className="fq-why"><Reading text={q.why} /></p><Listen text={q.why} label="唸解法" />
             </div>
           </article>
@@ -276,18 +276,18 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
             {round.ids.map((id, i) => <i key={id} className={i >= round.answers.length ? '' : exam ? 'sent' : round.answers[i] === lookup(id).q.answer ? 'right' : 'retry'} />)}
           </div>
           <h2 className="fq-ask" aria-live="polite"><Reading text={step.q.prompt} ask fill={{
-            sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : 1,
+            sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : step.q.kind === 'number' ? 2 : 1,
             text: feedback ? step.q.answer : draft?.id === step.q.id ? draft.text : undefined,
           }} /></h2>
           {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role="status">
             <Diagram q={step.q} />
             <div className="fq-explain">
               <div className="fq-cheer">
-                <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `你答了「${response}」，再看看正解。`}</strong>
+                <strong>{response === step.q.answer ? streak > 1 ? `連續答對 ${streak} 題！` : '答對了！' : `還差一點！你的答案是「${response}」。`}</strong>
                 {justWon && <strong className="fq-won" data-testid="finals-won"><Art name={'food-' + step.lesson.food} alt="" size={40} />拿到{justWon}了！</strong>}
               </div>
               <div className="fq-cheer">
-                <b className="fq-answer"><Reading text={step.q.answer} /></b>
+                <CorrectAnswer q={step.q} />
                 <Listen text={step.q.why} label="唸解法" />
               </div>
               <p className="fq-why"><Reading text={step.q.why} /></p>

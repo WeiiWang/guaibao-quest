@@ -21,7 +21,7 @@
 .fq-why { font-size: 1.25rem; line-height: 1.65; }
 .fq-hint { font-size: 1.06rem; line-height: 1.45; color: #5c493e; }
 
-/* 填空格子：虛線、圓角、比字寬，不能看起來像國字「口」。注音寫在格子裡，選了字就換成字，寬度不變 */
+/* 填空格子：虛線、圓角、比字寬，不能看起來像國字「口」。注音寫在格子裡，選字後字和注音並排，寬度不變 */
 .fq-blank {
   display: inline-grid; place-items: center; box-sizing: border-box;
   min-width: calc(var(--n) * 1em + 1em); height: 1.42em; margin: 0 .14em; padding: 0 .32em;
@@ -32,7 +32,19 @@
 .fq-blank > i { font-size: .68em; font-style: normal; font-weight: 600; }
 .fq-blank > b { color: #1d4470; }
 .fq-blank.is-filled { border-style: solid; background: #fff6d8; }
-.fq-blank.is-filled > i { visibility: hidden; }
+/* 留好左邊一個字的位置，注音和字都看得到。 */
+.fq-blank[data-sound] { grid-template-columns: 1em auto; column-gap: .22em; }
+.fq-blank[data-sound] > i { grid-column: 2; color: #78421b; }
+.fq-blank[data-sound]:not(.is-filled)::before {
+  content: ""; grid-area: 1 / 1; width: .88em; border-bottom: .08em solid #b47230; align-self: end; margin-bottom: .18em;
+}
+.fq-blank i small { display: inline; font-size: .88em; }
+.fq-answer .fq-mistake { color: #575f61; text-decoration-thickness: .1em; }
+.fq-answer .fq-fix { white-space: nowrap; }
+.fq-answer .fq-label + .fq-line { display: inline; }
+.fq-answer .fq-label { font-size: 1.08rem; font-weight: 600; }
+.fq-feedback .fq-cheer .fq-answer { max-width: 100%; }
+.fq-feedback .fq-cheer { max-width: 100%; }
 .fq-blank.is-right { border-color: #3c9a77; background: #dff5ea; }
 .fq-blank.is-right > b { color: #0f5540; }
 

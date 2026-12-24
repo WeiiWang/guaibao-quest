@@ -3,6 +3,63 @@ import assert from 'node:assert/strict'
 import { freshApp, launch, openParentTab } from './e2e-lib.mjs'
 const browser = await launch()
 
+async function practiceCase(browser, id, viewport = { width: 360, height: 640 }) {
+  const t = await freshApp(browser, viewport)
+  const { page } = t
+  page.setDefaultTimeout(6000)
+  await page.evaluate(async id => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress } = await import('/src/learning/finals/round.ts')
+    await db.settings.update('main', { finals: { ...emptyProgress(), missed: [id] }, voiceOn: true })
+    location.hash = 'finals'
+  }, id)
+  // 等整頁上移 14px 的進場動畫結束，再量格子、按鈕和鐘面的座標。
+  await page.getByTestId('finals').evaluate(async el => {
+    await Promise.all(el.getAnimations().filter(a => a.animationName === 'screen-in').map(a => a.finished))
+  })
+  const by = name => page.getByTestId('finals-' + name)
+  if (id.startsWith('math')) await by('math').click()
+  await by('review').click()
+  assert.equal(await by('question').getAttribute('data-id'), id)
+  return { ...t, by }
+}
+
+async function numberBlank() {
+  const { page, by, ctx, errors } = await practiceCase(browser, 'math9-31', { width: 1024, height: 768 })
+  const gap = page.locator('.fq-ask .fq-blank')
+  const before = await gap.boundingBox()
+  for (const digit of ['2', '8']) {
+    await page.getByRole('button', { name: digit, exact: true }).click()
+    assert.deepEqual(await gap.boundingBox(), before)
+  }
+  assert.equal(await gap.locator('b').innerText(), '28')
+  await by('submit').click()
+  await by('next').waitFor()
+  assert.equal(await gap.locator('b').innerText(), '28')
+  assert.deepEqual(errors, [])
+  await ctx.close()
+}
+
+async function blankFeedback() {
+  const { page, by, ctx, errors } = await practiceCase(browser, 'zh11-伸')
+  const gap = page.locator('.fq-ask .fq-blank')
+  assert.equal(await gap.locator('b').count(), 0)
+  assert.equal(await page.getByRole('button', { name: '唸題', exact: true }).count(), 0)
+  const before = await by('submit').boundingBox()
+  await page.getByRole('button', { name: '身', exact: true }).click()
+  assert.equal(await gap.locator('b').innerText(), '身')
+  assert.equal(await gap.locator('i').innerText(), 'ㄕㄣ')
+  assert.ok(await gap.locator('i').isVisible())
+  assert.deepEqual(await by('submit').boundingBox(), before)
+  await by('submit').click()
+  await by('next').waitFor()
+  assert.equal(await gap.locator('b').innerText(), '伸')
+  const listen = await page.getByRole('button', { name: '唸解法' }).boundingBox()
+  assert.ok(listen.y + listen.height <= (await by('next').boundingBox()).y)
+  assert.deepEqual(errors, [])
+  await ctx.close()
+}
+
 // ---------- 野餐旅程（故事開著） ----------
 const FOODS = 5
 /** 開好孩子、打開故事。done：已經拿到食物的課；partial：{ 課: 答對過幾題 }；seen：看過的故事 */
@@ -277,7 +334,7 @@ async function examClues() {
   await page.getByRole('button', { name: '回選關', exact: true }).click()
   await by('trail').waitFor()
   assert.equal(await t.basket(), before)
-  assert.equal(await by('trail').innerText(), menu, '答對過幾題、食物幾分之幾都不能先變')
+  assert.equal(await by('trail').innerText(), menu, '食物進度不能先變')
   assert.equal(await by('walker').getAttribute('data-walking'), null)
   assert.equal(finals.missed.length, 0)
   await by('exam').click()
@@ -471,6 +528,10 @@ try {
     const gap = q.prompt.includes('□')
     assert.equal(await blank.count(), gap ? 1 : 0)
     if (gap) assert.deepEqual(await blank.locator('i').allTextContents(), q.sound ? [q.sound] : [])
+    if (gap) {
+      assert.equal(await blank.locator('b').count(), 0, '換題的空格沒有上一次的答案')
+      if (q.sound) assert.equal(await page.getByRole('button', { name: '唸題', exact: true }).count(), 0)
+    }
     const before = gap && await blank.boundingBox()
     if (q.kind === 'pick' || q.kind === 'scale') {
       if (wrong) await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
@@ -492,6 +553,7 @@ try {
       const text = await blank.locator('b').innerText()
       assert.ok(wrong ? text && text !== q.answer : text === q.answer, `${id} 空格裡是「${text}」`)
       assert.equal(await page.locator('.fq-blank.is-right').count(), 0)
+      if (q.sound) assert.ok(await blank.locator('i').isVisible())
       const after = await blank.boundingBox()
       assert.ok(Math.abs(after.width - before.width) < 1 && Math.abs(after.y - before.y) < 1, `${id} 填了字，格子的位置或寬度變了`)
       if (!blanks++) await shot('blank')
@@ -596,7 +658,8 @@ try {
   await by('result').waitFor()
   assert.match(await by('result').innerText(), /蘋果已放進背包/)
   await click('前往下一站')
-  assert.match(await by('zh7').innerText(), /答對過 5／20 題/)
+  assert.doesNotMatch(await by('trail').innerText(), /答對過/)
+  assert.equal(await by('zh7').locator('.fq-dots .lit').count(), 5)
   assert.match(await by('zh7').innerText(), /食物已拿到/)
   let wrongId
   for (const subject of ['zh', 'math']) {
@@ -664,6 +727,8 @@ try {
   }
   assert.deepEqual(errors, [])
   await page.context().close()
+  await blankFeedback()
+  await numberBlank()
   await journey()
   await examClues()
   await oldSaves()

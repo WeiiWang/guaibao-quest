@@ -13,11 +13,11 @@ function Clock({ hour, minute }: { hour: number; minute: number }) {
       {Array.from({ length: 60 }, (_, i) => (
         <path key={i} d={i % 5 ? 'M0 -96v4' : 'M0 -96v9'} transform={`rotate(${i * 6})`} stroke="#604435" strokeWidth={i % 5 ? 1.4 : 3} />
       ))}
-      {Array.from({ length: 12 }, (_, i) => (
-        <text key={i} x={72 * Math.sin(i * Math.PI / 6)} y={-72 * Math.cos(i * Math.PI / 6) + 7} fontWeight="800" fontSize="20" textAnchor="middle" fill="#40322a">{i || 12}</text>
-      ))}
       <path d="M0 6V-49" stroke="#25517a" strokeWidth="9" strokeLinecap="round" transform={`rotate(${hour * 30 + minute / 2})`} />
       <path d="M0 8V-87" stroke="#c33f31" strokeWidth="5" strokeLinecap="round" transform={`rotate(${minute * 6})`} />
+      {Array.from({ length: 12 }, (_, i) => (
+        <text key={i} x={72 * Math.sin(i * Math.PI / 6)} y={-72 * Math.cos(i * Math.PI / 6) + 7} fontWeight="800" fontSize="20" textAnchor="middle" fill="#40322a" stroke="#fffef8" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">{i || 12}</text>
+      ))}
       <circle r="5" fill="#4a3b35" />
     </svg>
   )

@@ -26,6 +26,8 @@ export type Task = {
   why: string
   /** 空格裡那個字的注音，直接寫在格子裡 */
   sound?: string
+  /** 改錯字題的正確寫法。answer 是孩子要找出的錯字。 */
+  correction?: string
   group?: string
   clock?: [hour: number, minute: number]
   cups?: CupDiagram
