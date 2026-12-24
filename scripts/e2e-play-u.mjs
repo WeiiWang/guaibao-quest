@@ -758,6 +758,8 @@ async function testMemory(browser) {
     await page.waitForSelector('.pg-grid')
     await page.waitForTimeout(600)
     const timers0 = await page.evaluate(() => window.__timers.size)
+    // 固定在前兩張剛好配成一對的牌序，確認旋轉測試也能處理已配好的牌。
+    await page.clock.setFixedTime(new Date('2026-12-26T12:00:00.005+08:00'))
     await enter(page, 'memory', null, false)
     await page.waitForSelector('[data-testid=memory][data-band="6-7"] [data-testid=memory-card]')
     let list = await cards(page)
@@ -780,9 +782,11 @@ async function testMemory(browser) {
 
     // 旋轉：排法跟著變，卡片都在畫面內，翻到一半的狀態留著
     list = await cards(page)
-    const faceOf = pairs(list)[0]
+    // 多指翻出的兩張可能已配好，原本就不能再翻。從蓋著的牌開始測。
+    const faceOf = pairs(list.filter(c => c.state === 'down'))[0]
     await tapCard(send, faceOf[0])
     await page.waitForTimeout(30)
+    check('旋轉前：選到的牌確實翻開', (await cards(page))[faceOf[0].i].state === 'up')
     await page.setViewportSize(SIZES.port)
     await page.waitForTimeout(300)
     check('直向 12 張排 3×4', (await attr(page, 'memory', 'cols')) === '3' && (await attr(page, 'memory', 'rows')) === '4')
