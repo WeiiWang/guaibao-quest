@@ -4,6 +4,14 @@ import { freshApp, launch, openParentTab, touchSender } from './e2e-lib.mjs'
 const browser = await launch()
 const optionName = text => ({ '？': '問號', '。': '句號', '、': '頓號', '！': '驚嘆號', '：': '冒號' })[text] ?? text
 
+async function chooseWrongOption(page, answer) {
+  // 逐字比對整個選項，「ㄇㄧˇ」和「ㄇㄧˋ」都包含正解「ㄇㄧ」。
+  const buttons = page.locator('.fq-options button')
+  const index = (await buttons.allTextContents()).findIndex(text => text !== answer)
+  assert.ok(index >= 0, '應有不同於正解的選項：' + answer)
+  await buttons.nth(index).click()
+}
+
 async function practiceCase(browser, id, viewport = { width: 360, height: 640 }) {
   const t = await freshApp(browser, viewport)
   const { page } = t
@@ -41,9 +49,34 @@ async function numberBlank() {
   await ctx.close()
 }
 
+async function checkEmptySound(gap, sound) {
+  await gap.waitFor()
+  const state = await gap.evaluate(el => {
+    const label = el.querySelector('i')
+    const r = el.getBoundingClientRect()
+    const s = label.getBoundingClientRect()
+    const marks = [el, ...el.querySelectorAll('*')].flatMap(node =>
+      ['::before', '::after'].map(pseudo => getComputedStyle(node, pseudo).content))
+    return {
+      text: el.textContent, children: [...el.children].map(n => n.tagName),
+      marks: marks.filter(c => c !== 'none' && c !== 'normal'),
+      dx: (s.left + s.right - r.left - r.right) / 2,
+      dy: (s.top + s.bottom - r.top - r.bottom) / 2,
+    }
+  })
+  assert.deepEqual(state.children, ['I'])
+  assert.equal(state.text, sound === 'ㄧ' ? '注音 ㄧ' : sound)
+  assert.deepEqual(state.marks, [], '空格內不能用偽元素畫底線或符號')
+  assert.ok(Math.abs(state.dx) < 1 && Math.abs(state.dy) < 1, '未填的注音要置中：' + JSON.stringify(state))
+  assert.ok(await gap.locator('i').isVisible())
+  if (sound === 'ㄧ') assert.ok(await gap.locator('small').isVisible())
+}
+
 async function blankFeedback() {
   const { page, by, ctx, errors } = await practiceCase(browser, 'zh11-伸')
   const gap = page.locator('.fq-ask .fq-blank')
+  await checkEmptySound(gap, 'ㄕㄣ')
+  const emptyBox = await gap.boundingBox()
   assert.equal(await gap.locator('b').count(), 0)
   assert.equal(await page.getByRole('button', { name: '唸題', exact: true }).count(), 0)
   const before = await by('submit').boundingBox()
@@ -51,10 +84,14 @@ async function blankFeedback() {
   assert.equal(await gap.locator('b').innerText(), '身')
   assert.equal(await gap.locator('i').innerText(), 'ㄕㄣ')
   assert.ok(await gap.locator('i').isVisible())
+  assert.deepEqual(await gap.boundingBox(), emptyBox)
+  const word = await gap.locator('b').boundingBox()
+  assert.ok(word.x + word.width <= (await gap.locator('i').boundingBox()).x)
   assert.deepEqual(await by('submit').boundingBox(), before)
   await by('submit').click()
   await by('next').waitFor()
   assert.equal(await gap.locator('b').innerText(), '伸')
+  assert.equal((await gap.boundingBox()).width, emptyBox.width)
   const listen = await page.getByRole('button', { name: '唸解法' }).boundingBox()
   assert.ok(listen.y + listen.height <= (await by('next').boundingBox()).y)
   assert.deepEqual(errors, [])
@@ -111,6 +148,40 @@ async function retryAndRepeat() {
   await ctx.close()
 }
 
+async function checkNoSelection(page) {
+  assert.equal(await page.evaluate(() => getSelection().toString()), '', '拖指針時不能反白文字')
+}
+
+async function dragOutsideClock() {
+  for (const viewport of [{ width: 390, height: 664 }, { width: 820, height: 1180 }]) {
+    const { page, ctx, errors } = await practiceCase(browser, 'math8-17', viewport)
+    const face = page.locator('.fq-adjust svg')
+    if (process.env.E2E_BROWSER === 'webkit') {
+      assert.equal(await face.evaluate(el => getComputedStyle(el).webkitUserSelect), 'none')
+      assert.equal(await face.locator('text').first().evaluate(el => getComputedStyle(el).webkitUserSelect), 'none')
+    }
+    const box = await face.boundingBox()
+    const x = box.x + box.width / 2
+    const y = box.y + box.height / 2
+    // 先按在兩針疊起來的內圈，避開數字，再拖過數字、文字和按鈕。
+    const startY = y - box.height * 42 / 220
+    assert.notEqual(await page.evaluate(([x, y]) => document.elementFromPoint(x, y).localName, [x, startY]), 'text')
+    await page.mouse.move(x, startY)
+    await page.mouse.down()
+    for (const target of [face.locator('text').nth(3), page.locator('.fq-adjust b').first(),
+      page.locator('.fq-adjust button').last(), page.locator('.fq-work .fq-hint')]) {
+      const r = await target.boundingBox()
+      await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2, { steps: 6 })
+      await checkNoSelection(page)
+    }
+    await page.mouse.up()
+    await checkNoSelection(page)
+    assert.ok(await page.getByTestId('finals-submit').isEnabled())
+    assert.deepEqual(errors, [])
+    await ctx.close()
+  }
+}
+
 async function dragClocks() {
   for (const [id, answer] of [['math8-15', '12:45'], ['math8-17', '11:50'], ['math8-18', '2:35']]) {
     const { page, ctx, by, errors } = await practiceCase(browser, id, { width: 820, height: 1180 })
@@ -138,6 +209,7 @@ async function dragClocks() {
       }
       if (send) await send('touchEnd', [])
       else await page.mouse.up()
+      await checkNoSelection(page)
       assert.equal((await face.boundingBox()).y, box.y)
     }
     async function check(h, m) {
@@ -232,7 +304,7 @@ async function trip(viewport, { done = [], partial = {}, seen, voiceOn = true, .
     const press = name => page.getByRole('button', { name, exact: true }).click()
     if (q.kind === 'pick' || q.kind === 'scale') {
       if (right) await press(optionName(q.answer))
-      else await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
+      else await chooseWrongOption(page, q.answer)
     } else if (q.kind === 'order') for (const part of right ? q.parts : [...q.parts].reverse()) await press(part)
     else if (q.kind === 'number') for (const n of right ? q.answer : '0') await press(n)
     else {
@@ -654,11 +726,12 @@ try {
     if (gap) assert.deepEqual(await blank.locator('i').allTextContents(), q.sound ? [q.sound] : [])
     if (gap) {
       assert.equal(await blank.locator('b').count(), 0, '換題的空格沒有上一次的答案')
+      if (q.sound) await checkEmptySound(blank, q.sound)
       if (q.sound) assert.equal(await page.getByRole('button', { name: '唸題', exact: true }).count(), 0)
     }
     const before = gap && await blank.boundingBox()
     if (q.kind === 'pick' || q.kind === 'scale') {
-      if (wrong) await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
+      if (wrong) await chooseWrongOption(page, q.answer)
       else await click(optionName(q.answer))
     } else if (q.kind === 'number') {
       for (const n of wrong ? '0' : q.answer) await click(n)
@@ -701,6 +774,7 @@ try {
   await page.setViewportSize({ width: 390, height: 844 })
   await by('bonus').click()
   const grid = page.locator('.fq-writing canvas')
+  await checkEmptySound(page.locator('.fq-practice h2 .fq-blank'), 'ㄧ')
   const box = await grid.boundingBox()
   await page.mouse.move(box.x + 10, box.y + 15)
   await page.mouse.down()
@@ -860,6 +934,7 @@ try {
   await blankFeedback()
   await numberBlank()
   await retryAndRepeat()
+  await dragOutsideClock()
   await dragClocks()
   await journey()
   await examClues()

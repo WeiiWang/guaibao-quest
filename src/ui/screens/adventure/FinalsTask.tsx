@@ -18,6 +18,8 @@ function Clock({ hour, minute, onTurn }: { hour: number; minute: number; onTurn?
     if (!onTurn || drag.current || !e.isPrimary || e.button !== 0) return
     const { angle, radius } = point(e)
     if (radius < 10 || radius > 109) return
+    // 拖出鐘面時，別讓瀏覽器開始反白旁邊的文字。
+    e.preventDefault()
     const time = (hour % 12) * 60 + minute
     drag.current = { id: e.pointerId, time, hand: closestHand(time, angle, radius) }
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -35,7 +37,6 @@ function Clock({ hour, minute, onTurn }: { hour: number; minute: number; onTurn?
   }
   return (
     <svg className="fq-clock" viewBox="-110 -110 220 220" role="img" aria-label="時鐘，短針是藍色，長針是紅色"
-      style={onTurn ? { touchAction: 'none', cursor: 'grab', userSelect: 'none' } : undefined}
       onPointerDown={onTurn && start} onPointerMove={onTurn && move}
       onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       <circle r="104" fill="#fffef8" stroke="#5aa9ad" strokeWidth="9" />

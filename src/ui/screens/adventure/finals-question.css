@@ -32,13 +32,12 @@
 .fq-blank > i { font-size: .68em; font-style: normal; font-weight: 600; }
 .fq-blank > b { color: #1d4470; }
 .fq-blank.is-filled { border-style: solid; background: #fff6d8; }
-/* 留好左邊一個字的位置，注音和字都看得到。 */
-.fq-blank[data-sound] { grid-template-columns: 1em auto; column-gap: .22em; }
+/* 同一份留白，未填時分在兩側，填入後移到左邊放答案。 */
+.fq-blank[data-sound] { grid-template-columns: .625em auto .625em; }
+.fq-blank[data-sound].is-filled { grid-template-columns: 1.25em auto; }
+.fq-blank[data-sound] > b { justify-self: start; }
 .fq-blank[data-sound] > i { grid-column: 2; color: #78421b; }
-.fq-blank[data-sound]:not(.is-filled)::before {
-  content: ""; grid-area: 1 / 1; width: .88em; border-bottom: .08em solid #b47230; align-self: end; margin-bottom: .18em;
-}
-.fq-blank i small { display: inline; font-size: .88em; }
+.fq-blank i small { display: inline; font-size: 1em; }
 .fq-answer .fq-mistake { color: #575f61; text-decoration-thickness: .1em; }
 .fq-answer .fq-fix { white-space: nowrap; }
 .fq-answer .fq-label + .fq-line { display: inline; }
@@ -85,6 +84,7 @@
 .fq-numbers > div button { min-height: 54px; padding: 4px; font-size: 1.75rem; }
 
 .fq-clock { width: clamp(168px, 30dvh, 230px); max-width: 100%; }
+.fq-adjust .fq-clock { touch-action: none; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .fq-adjust { display: grid; justify-items: center; gap: 10px; width: 100%; }
 .fq-adjust > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 10px; width: 100%; }
 .fq-adjust b { grid-area: 1 / 1 / 2 / 3; color: #25517a; }
