@@ -1,6 +1,6 @@
 // pnpm dev --port 5182 --strictPort，再執行 pnpm e2e:finals
 import assert from 'node:assert/strict'
-import { freshApp, launch, openParentTab } from './e2e-lib.mjs'
+import { freshApp, launch, openParentTab, touchSender } from './e2e-lib.mjs'
 const browser = await launch()
 const optionName = text => ({ '？': '問號', '。': '句號', '、': '頓號', '！': '驚嘆號', '：': '冒號' })[text] ?? text
 
@@ -109,6 +109,79 @@ async function retryAndRepeat() {
   assert.deepEqual(answers, ['身'])
   assert.deepEqual(errors, [])
   await ctx.close()
+}
+
+async function dragClocks() {
+  for (const [id, answer] of [['math8-15', '12:45'], ['math8-17', '11:50'], ['math8-18', '2:35']]) {
+    const { page, ctx, by, errors } = await practiceCase(browser, id, { width: 820, height: 1180 })
+    const face = page.locator('.fq-adjust svg')
+    const box = await face.boundingBox()
+    const point = (angle, radius) => ({
+      id: 1,
+      x: box.x + box.width * (0.5 + radius * Math.sin(angle * Math.PI / 180) / 220),
+      y: box.y + box.height * (0.5 - radius * Math.cos(angle * Math.PI / 180) / 220),
+    })
+    // WebKit 的合成觸控沒有原生 pointer capture，以滑鼠測試移出鐘面。
+    const send = process.env.E2E_BROWSER === 'webkit' ? null : await touchSender(ctx, page)
+    async function drag(from, to, radius, outside = false) {
+      const start = point(from, radius)
+      if (send) await send('touchStart', [start])
+      else {
+        await page.mouse.move(start.x, start.y)
+        await page.mouse.down()
+      }
+      const steps = Math.ceil(Math.abs(to - from) / 20)
+      for (let i = 1; i <= steps; i++) {
+        const p = point(from + (to - from) * i / steps, outside ? 124 : radius)
+        if (send) await send('touchMove', [p])
+        else await page.mouse.move(p.x, p.y)
+      }
+      if (send) await send('touchEnd', [])
+      else await page.mouse.up()
+      assert.equal((await face.boundingBox()).y, box.y)
+    }
+    async function check(h, m) {
+      await face.locator(`path[stroke="#c33f31"][transform="rotate(${m * 6})"]`).waitFor({ state: 'attached' })
+      await face.locator(`path[stroke="#25517a"][transform="rotate(${h * 30 + m / 2})"]`).waitFor({ state: 'attached' })
+    }
+    assert.ok(await by('submit').isDisabled())
+    if (id === 'math8-15') {
+      if (send) {
+        // 第二指在內圈移動，不能搶走第一指正在轉的長針。
+        const first = point(0, 80)
+        await send('touchStart', [first])
+        await send('touchStart', [first, { ...point(0, 44), id: 2 }])
+        await send('touchMove', [first, { ...point(90, 44), id: 2 }])
+        await send('touchEnd', [])
+        await check(12, 0)
+      }
+      await drag(0, 270, 80)
+      await check(12, 45)
+    } else if (id === 'math8-17') {
+      await drag(0, -60, 80)
+      await check(11, 50)
+      await drag(-60, 0, 80)
+      await check(12, 0)
+      await drag(0, -60, 80)
+      await drag(355, 325, 44)
+      await check(10, 50)
+      await drag(325, 355, 44)
+      await check(11, 50)
+    } else {
+      await drag(0, 60, 44)
+      await check(2, 0)
+      await drag(0, 210, 80, true)
+      await check(2, 35)
+    }
+    await send?.detach()
+    await by('submit').click()
+    await by('next').waitFor()
+    assert.equal(await page.locator('.fq-cheer strong').first().innerText(), '答對了！')
+    assert.equal(await page.locator('.fq-answer .fq-line').innerText(), answer)
+    assert.ok(await page.evaluate(async id => (await (await import('/src/db/db.ts')).getDb().settings.get('main')).finals.solved.includes(id), id))
+    assert.deepEqual(errors, [])
+    await ctx.close()
+  }
 }
 
 // ---------- 野餐旅程（故事開著） ----------
@@ -593,7 +666,7 @@ try {
       for (const part of wrong ? [...q.parts].reverse() : q.parts) await click(part)
     } else if (!wrong) {
       assert.ok(await by('submit').isDisabled())
-      await page.getByText('先按按鈕撥動指針，再確定答案。').waitFor()
+      await page.getByText('用手指轉動指針，或按按鈕。').waitFor()
       const [h, m] = q.answer.split(':').map(Number)
       for (let i = 0; i < h % 12; i++) await click('進 1 時')
       for (let i = 0; i < m / 5; i++) await click('進 5 分')
@@ -787,6 +860,7 @@ try {
   await blankFeedback()
   await numberBlank()
   await retryAndRepeat()
+  await dragClocks()
   await journey()
   await examClues()
   await oldSaves()

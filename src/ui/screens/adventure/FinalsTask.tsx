@@ -1,14 +1,43 @@
-import { Fragment, useId, useState } from 'react'
+import { Fragment, useId, useRef, useState, type PointerEvent } from 'react'
 import { shuffled } from '../../../learning/rng'
 import { digital } from '../../../learning/finals/math'
 import type { CupDiagram, CupSpec, Question } from '../../../learning/finals/question'
 import { Art } from '../../components/Art'
 import { markName, Phrase } from './FinalsText'
+import { clockPoint, closestHand, turnHand, type Hand } from './clockHands'
 import './finals-diagrams.css'
 
-function Clock({ hour, minute }: { hour: number; minute: number }) {
+function Clock({ hour, minute, onTurn }: { hour: number; minute: number; onTurn?: (time: number) => void }) {
+  const drag = useRef<{ id: number; hand: Hand; time: number } | null>(null)
+  function point(e: PointerEvent<SVGSVGElement>) {
+    const box = e.currentTarget.getBoundingClientRect()
+    const scale = 220 / box.width
+    return clockPoint((e.clientX - box.left - box.width / 2) * scale, (e.clientY - box.top - box.height / 2) * scale)
+  }
+  function start(e: PointerEvent<SVGSVGElement>) {
+    if (!onTurn || drag.current || !e.isPrimary || e.button !== 0) return
+    const { angle, radius } = point(e)
+    if (radius < 10 || radius > 109) return
+    const time = (hour % 12) * 60 + minute
+    drag.current = { id: e.pointerId, time, hand: closestHand(time, angle, radius) }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  function move(e: PointerEvent<SVGSVGElement>) {
+    const d = drag.current
+    if (!onTurn || !d || d.id !== e.pointerId) return
+    const { angle, radius } = point(e)
+    if (radius < 10) return
+    d.time = turnHand(d.time, d.hand, angle)
+    onTurn(d.time)
+  }
+  function stop(e: PointerEvent<SVGSVGElement>) {
+    if (drag.current?.id === e.pointerId) drag.current = null
+  }
   return (
-    <svg className="fq-clock" viewBox="-110 -110 220 220" role="img" aria-label="時鐘，短針是藍色，長針是紅色">
+    <svg className="fq-clock" viewBox="-110 -110 220 220" role="img" aria-label="時鐘，短針是藍色，長針是紅色"
+      style={onTurn ? { touchAction: 'none', cursor: 'grab', userSelect: 'none' } : undefined}
+      onPointerDown={onTurn && start} onPointerMove={onTurn && move}
+      onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop}>
       <circle r="104" fill="#fffef8" stroke="#5aa9ad" strokeWidth="9" />
       {Array.from({ length: 60 }, (_, i) => (
         <path key={i} d={i % 5 ? 'M0 -96v4' : 'M0 -96v9'} transform={`rotate(${i * 6})`} stroke="#604435" strokeWidth={i % 5 ? 1.4 : 3} />
@@ -169,7 +198,7 @@ export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
         {q.kind !== 'setClock' && <Diagram q={q} />}
         {q.kind === 'setClock' ? (
           <div className="fq-adjust">
-            <Clock hour={hour} minute={minute} />
+            <Clock hour={hour} minute={minute} onTurn={busy ? undefined : setPosition} />
             <div>
               <b>短針</b>
               <button disabled={busy} onClick={() => shift(-60)}>退 1 時</button>
@@ -218,7 +247,7 @@ export function FinalsTask({ q, busy, label, submit, onDraft }: Props) {
             ))}
           </div>
         )}
-        {q.kind === 'setClock' && position === null && <span className="fq-hint">先按按鈕撥動指針，再確定答案。</span>}
+        {q.kind === 'setClock' && <span className="fq-hint">用手指轉動指針，或按按鈕。</span>}
       </div>
       <div className="fq-foot">
         {q.kind === 'order' && <button className="fq-undo" disabled={busy || !sentence.length} onClick={() => setSentence(sentence.slice(0, -1))}>退一張</button>}
