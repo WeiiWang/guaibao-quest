@@ -29,6 +29,9 @@ export type Task = {
   /** 改錯字題的正確寫法。answer 是孩子要找出的錯字。 */
   correction?: string
   group?: string
+  passageId?: string
+  evidence?: string
+  whyWrong?: Partial<Record<string, string>>
   clock?: [hour: number, minute: number]
   cups?: CupDiagram
 } & (

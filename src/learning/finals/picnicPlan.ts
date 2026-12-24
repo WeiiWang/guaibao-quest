@@ -27,22 +27,30 @@ function segment(subject: Subject, n: number, p: FinalsProgress, today: string, 
   const units = shuffled(curriculum[subject], rng)
   const ratio = (u: typeof units[number]) => solvedCount(u, p) / u.questions.length
   units.sort((a, b) => ratio(a) - ratio(b))
-  const covered = new Set(units.flatMap(u => u.questions.filter(q => solved.has(q.id)).map(groupKey)))
+  const covered = new Set(units.flatMap(u => u.questions.filter(q => solved.has(q.id) || active.has(q.id)).map(groupKey)))
   const rank = (q: Question) => active.has(q.id) ? 0 : solved.has(q.id) ? 3 : covered.has(groupKey(q)) ? 2 : 1
   const queues = units.map(u => shuffled(u.questions, rng))
   const picked: Question[] = []
   const used = new Set<string>()
+  const yesterday = new Date(Date.parse(today) - 86400000).toISOString().slice(0, 10)
+  const excluded = new Set(p.picnics?.[yesterday]?.flatMap(r => r.ids.map(id => lookup(id)?.q.passageId)))
+  let readings = 0
   const take = (level: number, limit: number, repeat = false) => {
     let changed = true
     while (changed && picked.length < limit) {
       changed = false
       for (const qs of queues) {
-        const candidates = qs.filter(q => rank(q) === level && (repeat || !used.has(groupKey(q))))
+        const candidates = qs.filter(q => rank(q) === level && (repeat || !used.has(groupKey(q))) &&
+          (!q.passageId || (readings < n / 5 && !excluded.has(q.passageId))))
         const freq = (q: Question) => picked.filter(x => x.kind === q.kind).length
         const q = candidates.sort((a, b) => freq(a) - freq(b))[0]
         if (!q) continue
         picked.push(q)
         used.add(groupKey(q))
+        if (q.passageId) {
+          readings++
+          excluded.add(q.passageId)
+        }
         qs.splice(qs.indexOf(q), 1)
         changed = true
         if (picked.length === limit) return

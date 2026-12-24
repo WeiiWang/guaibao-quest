@@ -25,7 +25,7 @@ describe('二上期末野餐', () => {
         ids.add(q.id)
         expect(q.why.length).toBeGreaterThan(5)
         if (q.kind === 'pick') {
-          expect(new Set(q.options).size).toBe(3)
+          expect(new Set(q.options).size).toBe(q.passageId ? 4 : 3)
           expect(q.options).toContain(q.answer)
         } else if (q.kind === 'order') {
           expect(new Set(q.parts).size).toBe(q.parts.length)
@@ -46,7 +46,7 @@ describe('二上期末野餐', () => {
         }
       }
     }
-    expect(ids.size).toBe(375)
+    expect(ids.size).toBe(399)
   })
 
   it('逐字考查 51 個習寫字和 7 個認讀字，練字不重複、不混入新增認讀字', () => {

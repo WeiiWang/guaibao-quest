@@ -56,7 +56,7 @@ export function score(round: Round) {
 export const questionGroup = (q: Question) =>
   q.group ?? (q.clock ? 'clock' : /[ㄅ-ㄩ]/.test(q.answer) ? 'sound' : q.kind)
 
-function groupQueues(questions: Question[], rng: Rng, unit?: Lesson) {
+function groupQueues(questions: Question[], rng: Rng, unit?: Lesson, paired = false) {
   const groups = new Map<string, Question[]>()
   for (const q of questions) {
     const category = questionGroup(q)
@@ -71,7 +71,8 @@ function groupQueues(questions: Question[], rng: Rng, unit?: Lesson) {
   const chinese = unit.subject === 'zh'
   const reserved = ([q]: Question[]) => chinese ? q.group?.startsWith('vocabulary-') : q.clock || q.kind === 'setClock'
   const others = queues.filter(qs => !reserved(qs))
-  const slots = chinese ? 3 : 2
+  // 閱讀題組已用兩格，剩下兩格從兩組生字與一組其他題型輪抽。
+  const slots = paired ? 1 : chinese ? 3 : 2
   return [...shuffled([...queues.filter(reserved), ...others.slice(0, slots)], rng), ...others.slice(slots)]
 }
 
@@ -110,6 +111,18 @@ function resumeExam(saved: Round): Round {
   return { ...saved, answers }
 }
 
+// 同篇的解說可能提示另一題。練習一次只問其中一題，錯題再戰也適用。
+export function separateReadings(ids: string[]) {
+  const used = new Set<string>()
+  return ids.filter(id => {
+    const key = lookup(id).q.passageId
+    if (!key) return true
+    if (used.has(key)) return false
+    used.add(key)
+    return true
+  })
+}
+
 export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: string, unit?: Lesson, rng: Rng = Math.random): Round {
   const saved = p.drafts[subject]
   if (mode === 'exam' && saved && saved.answers.length < examSize && saved.ids.length === examSize &&
@@ -120,14 +133,39 @@ export function plan(subject: Subject, mode: Mode, p: FinalsProgress, today: str
     if (active.has(q.id)) return mode === 'lesson' ? 0 : 1
     return p.solved.includes(q.id) ? 2 : 1
   }
-  const fromUnit = (u: Lesson, n: number) => draw(groupQueues(u.questions, rng, u), n, priority)
+  let allowReading = mode !== 'exam'
+  const fromUnit = (u: Lesson, n: number, paired = false) => {
+    const questions = u.questions.filter(q => allowReading || !q.passageId)
+    const queues = groupQueues(questions, rng, u, paired)
+    // 單課和綜合整回合最多一篇，保留閱讀組中最需要練習的一題。
+    for (const qs of queues) {
+      if (qs[0].passageId) qs.sort((a, b) => priority(a) - priority(b)).splice(1)
+    }
+    const picked = draw(queues, n, priority)
+    if (picked.some(id => lookup(id).q.passageId)) allowReading = false
+    return picked
+  }
   let ids: string[]
   if (mode === 'review') {
-    const missed = [...active].map(id => lookup(id).q)
+    const missed = separateReadings(shuffled([...active], rng)).map(id => lookup(id).q)
     ids = draw(groupQueues(missed, rng), Math.min(goal, missed.length), priority)
   } else if (mode === 'lesson' && unit) ids = fromUnit(unit, goal)
   else {
     const pool = shuffled(curriculum[subject], rng)
+    if (mode === 'exam' && subject === 'zh') {
+      // 兩個四題課次中選一篇，整組洗牌，存檔仍是逐題題號。
+      const pairs = pool.slice(0, 2).flatMap(u => {
+        const reading = u.questions.filter(q => q.passageId)
+        return [...new Set(reading.map(q => q.passageId))].map(key => {
+          const pair = reading.filter(q => q.passageId === key)
+          return { u, pair, rank: pair.reduce((sum, q) => sum + priority(q), 0) }
+        })
+      })
+      const { u: paired, pair } = shuffled(pairs, rng).sort((a, b) => a.rank - b.rank)[0]
+      const singles = pool.flatMap((u, i) => fromUnit(u, u === paired ? 2 : i < 2 ? 4 : 3, u === paired))
+      const blocks = [...singles.map(id => [id]), pair.map(q => q.id)]
+      return { subject, mode, ids: shuffled(blocks, rng).flat(), answers: [] }
+    }
     const size = mode === 'exam' ? examSize : pool.length
     ids = pool.flatMap((u, i) => fromUnit(u, Math.floor(size / pool.length) + Number(i < size % pool.length)))
   }

@@ -1,3 +1,4 @@
+import { addReading } from './reading'
 import { addLanguagePractice } from './languagePractice'
 import { lesson, order, pick } from './question'
 import { addVocabulary } from './vocabulary'
@@ -88,4 +89,4 @@ export const chinese = [
     order('從「我戴上」開始，排出一句話。', ['我', '戴上', '暖暖的', '手套。'], '暖暖的放在手套前面，說出手套給人的感覺。'),
     order('從「白白的」開始排句子。', ['白白的', '雪花', '從天上', '飄下來。'], '先說雪花的樣子，再說它從哪裡飄下來。'),
   ]),
-].map(addVocabulary).map(addLanguagePractice)
+].map(addVocabulary).map(addLanguagePractice).map(addReading)

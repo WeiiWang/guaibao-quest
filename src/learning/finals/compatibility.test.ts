@@ -5,7 +5,7 @@ import { emptyProgress, lessons, lookup, plan, settle, type Round } from './roun
 const bank = lessons.flatMap(u => u.questions)
 
 it('與 8615176 的 375 題順序、計分欄位、選項和字卡逐項相容', () => {
-  const rows = bank.map(q => [q.id, q.kind, q.group, q.answer,
+  const rows = bank.filter(q => !q.passageId).map(q => [q.id, q.kind, q.group, q.answer,
     q.kind === 'pick' ? q.options : null, q.kind === 'order' ? q.parts : null])
   expect(rows).toHaveLength(375)
   expect(createHash('sha256').update(JSON.stringify(rows)).digest('hex'))

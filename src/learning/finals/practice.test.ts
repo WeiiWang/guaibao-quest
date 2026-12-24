@@ -4,7 +4,7 @@ import { curriculum, emptyProgress, lookup, plan } from './round'
 import { writingWords } from './vocabulary'
 
 const numbers = (text: string) => (text.match(/\d+/g) ?? []).map(Number)
-const zh = curriculum.zh.flatMap(u => u.questions.slice(-5))
+const zh = curriculum.zh.flatMap(u => u.questions.filter(q => q.id.includes('-practice')))
 const math = curriculum.math.flatMap((u, i) => u.questions.slice([32, 52, 24, 52, 20][i]))
 const fresh = [...zh, ...math]
 
@@ -16,11 +16,11 @@ const synonyms = new Map([['簡單', '容易'], ['趕緊', '連忙']])
 
 it('國語各課接在既有生字之後，數學五單元依次新增 8、8、8、8、3 題', () => {
   for (const u of curriculum.zh) {
-    const extra = u.questions.slice(-5)
+    const extra = u.questions.filter(q => q.id.includes('-practice'))
     expect(extra.map(q => q.id)).toEqual([1, 2, 3, 4, 5].map(i => u.id + '-practice' + i))
     expect(extra.map(q => q.group)).toEqual(['proofread', 'proofread', 'proofread', 'radical',
       ['synonym', 'fill-word', 'punctuation', 'fill-word', 'synonym', 'punctuation'][u.number - 7]])
-    expect(u.questions.at(-6)?.group).toMatch(/^vocabulary-/)
+    expect(u.questions.filter(q => !q.passageId).at(-6)?.group).toMatch(/^vocabulary-/)
   }
   expect(curriculum.math.map(u => u.questions.length)).toEqual([40, 60, 32, 60, 23])
   expect(fresh).toHaveLength(65)

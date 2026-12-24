@@ -8,7 +8,7 @@ import { Lamp, PicnicCard } from './Picnic'
 import { openPicnic, saveFinals } from '../../../db/finals'
 import { localDateStr } from '../../../domain/date'
 import { SHOP_ITEMS } from '../../../domain/constants'
-import { curriculum, emptyProgress, examSize, goal, lessons, lookup, reviewState, plan, score, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
+import { curriculum, emptyProgress, examSize, goal, lessons, lookup, reviewState, plan, separateReadings, score, type FinalsProgress, type Mode, type Round } from '../../../learning/finals/round'
 import type { Food, Lesson, Subject } from '../../../learning/finals/question'
 import { doneLine, FINALE, finalePages, INTRO_ID, introPages, introSkipped, newlyDone, pagesBeforeRound, stopsDone } from '../../../learning/finals/journey'
 import { cancelSpeech, say, sayText } from '../../../learning/speech'
@@ -298,7 +298,7 @@ export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 
     if (!next.ids.length) return
     if (mode === 'review' && round) {
       const wrong = round.ids.filter((id, i) => review.active.includes(id) && lookup(id).q.answer !== round.answers[i])
-      next.ids = [...new Set([...wrong, ...next.ids])].slice(0, goal)
+      next.ids = separateReadings([...new Set([...wrong, ...next.ids])]).slice(0, goal)
     }
     // 還在選關就直接進下一站：不用再走一次。從成果畫面接著練，等回到選關再走
     if (!round) setWalkFrom(null)
