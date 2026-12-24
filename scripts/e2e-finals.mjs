@@ -39,9 +39,13 @@ async function practiceCase(browser, id, viewport = { width: 360, height: 640 })
 // 短題看卡片位置，長題、閱讀和圖表看確定鍵能否留在首屏。
 async function portraitQuestions() {
   const issues = []
-  for (const id of ['zh7-1', 'zh7-3', 'zh7-12', 'zh10-read01-2', 'math6-24', 'math6-27', 'math8-13', 'math10-10']) {
+  // 裝置全高、Safari 有工具列（前三台為模擬器實測）與主畫面扣除狀態列的視窗。
+  const sizes = [[768, 1024], [820, 1180], [810, 994], [820, 1094], [744, 1047], [768, 938],
+    [820, 1156], [810, 1060], [768, 1004]]
+  for (const id of ['zh7-1', 'zh7-3', 'zh7-10', 'zh7-12', 'zh10-read01-2', 'zh8-read02-2',
+    'math6-24', 'math6-27', 'math8-13', 'math10-10']) {
     const { page, by, ctx, errors } = await practiceCase(browser, id, { width: 768, height: 1024 })
-    for (const [width, height] of [[768, 1024], [820, 1180]]) {
+    for (const [width, height] of sizes) {
       await page.setViewportSize({ width, height })
       const layout = await by('question').evaluate(async card => {
         await document.fonts.ready
@@ -49,11 +53,14 @@ async function portraitQuestions() {
         const rect = el => el.getBoundingClientRect()
         const paper = rect(card)
         const send = rect(card.querySelector('[data-testid=finals-submit]'))
+        const options = [...card.querySelectorAll('.fq-options button')]
         const buttons = [...card.querySelectorAll('button')].filter(el =>
           el.getClientRects().length && getComputedStyle(el).visibility === 'visible')
         return {
           font: parseFloat(getComputedStyle(card.querySelector('.fq-ask')).fontSize),
-          options: [...card.querySelectorAll('.fq-options button')].map(el => rect(el).height),
+          options: options.map(el => rect(el).height),
+          optionFont: options.map(el => parseFloat(getComputedStyle(el).fontSize)),
+          reading: card.matches('.fq-reading'), side: !!card.querySelector('.has-side'), long: !!card.querySelector('.is-long'),
           center: (paper.top + paper.bottom) / 2 / innerHeight,
           gap: send.top - rect(card.querySelector('.fq-work')).bottom,
           top: send.top, bottom: send.bottom, scrollY,
@@ -61,7 +68,14 @@ async function portraitQuestions() {
           overflow: document.documentElement.scrollWidth > innerWidth + 1,
         }
       })
-      if (layout.font < 36 || layout.options.some(h => h < 100) || layout.minButton < 48 ||
+      // 原本就用大字的平板不可縮小。標點筆畫小，須維持 3rem。
+      const large = width >= 780 && height >= 960
+      const minFont = large ? 39.2 : 36
+      const minOption = layout.reading ? 100 : layout.side ? (large ? 116 : 100)
+        : layout.long ? (large ? 104 : 100) : (large ? 136 : 120)
+      const minOptionFont = id === 'zh7-10' ? 48 : id === 'zh7-1' ? minFont : 0
+      if (layout.font < minFont || layout.options.some(h => h < minOption) || layout.minButton < 48 ||
+          (minOptionFont && (!layout.optionFont.length || layout.optionFont.some(px => px < minOptionFont))) ||
           layout.center < .4 || layout.center > .6 || layout.gap < 0 || layout.gap > 44 ||
           layout.scrollY !== 0 || layout.top < 0 || layout.bottom > height || layout.overflow) {
         issues.push(`${width}×${height} ${id} ${JSON.stringify(layout)}`)
@@ -70,7 +84,40 @@ async function portraitQuestions() {
     assert.deepEqual(errors, [])
     await ctx.close()
   }
-  assert.equal(issues.length, 0, ['直向題卡置中，題字至少 36px、選項至少 100px，確定鍵緊跟作答區且不用捲動', ...issues].join('\n'))
+  for (const [width, height] of sizes) await portraitTransition(width, height, issues)
+  assert.equal(issues.length, 0, ['直向題卡與解說置中、題字和選項不縮小，確定鍵緊跟作答區且不用捲動', ...issues].join('\n'))
+}
+
+// 連做兩道相近長度的短題。解說有自己的高度，三個狀態的卡片中心應保持一致。
+// 每個尺寸用同一個視窗做完三步，避免 WebKit 縮放時將前個視窗的高度算進位移。
+async function portraitTransition(width, height, issues) {
+  const t = await trip({ width, height }, { seen: ['finals-intro'], ctxOpts: { reducedMotion: 'reduce' } })
+  await t.page.evaluate(async () => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress } = await import('/src/learning/finals/round.ts')
+    await db.settings.update('main', { finals: { ...emptyProgress(), missed: ['zh7-1', 'zh7-2'] } })
+  })
+  await t.go()
+  await t.by('review').click()
+  const position = () => t.by('question').evaluate(async card => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const { top, bottom } = card.getBoundingClientRect()
+    return { top, center: (top + bottom) / 2, send: card.querySelector('.fq-send').getBoundingClientRect().bottom, scrollY }
+  })
+  const ask = await position()
+  const first = await t.answer(true)
+  await t.by('next').waitFor()
+  const feedback = await position()
+  await t.by('next').click()
+  await t.by('submit').waitFor()
+  assert.notEqual(await t.by('question').getAttribute('data-id'), first.id)
+  const states = [ask, feedback, await position()]
+  if (states.some(s => s.scrollY !== 0 || s.send > height || Math.abs(s.center - ask.center) > 2 ||
+      s.center < height * .4 || s.center > height * .6 || Math.abs(s.top - ask.top) > height * .08)) {
+    issues.push(`${width}×${height} 作答、解說、下一題 ${JSON.stringify(states)}`)
+  }
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
 }
 
 async function checkVerdict(page, right) {

@@ -253,28 +253,34 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-buddy.companion { left: 36px; bottom: 28px; }
 }
 
-/* 直向作答：只把頁首下方的餘裕分給卡片外側，確定鍵仍緊跟答案。長題放不下時從頂端排。 */
+/* 直向平板：作答和解說共用同一個中心，確定鍵仍緊跟答案。長題放不下時從頂端排。 */
 @media (min-width: 744px) and (min-height: 900px) and (orientation: portrait) {
-  .screen.fq:has(.fq-work) { display: flex; flex-direction: column; }
-  .fq-paper.fq-quiz:has(.fq-work) { margin-block: auto; }
+  .screen.fq:has(.fq-quiz) { display: flex; flex-direction: column; }
+  .fq .fq-paper.fq-quiz { margin-block: auto; }
   /* WebKit 有時到第一次點選才把選關頁的 12px 間距換回來，置中的卡片會跟著移動。 */
   @media (prefers-reduced-motion: reduce) {
-    .screen.fq:has(.fq-work) .screen-header { transition-property: none; }
+    .screen.fq:has(.fq-quiz) .screen-header { transition-property: none; }
   }
-}
 
-@media (min-width: 744px) and (min-height: 1024px) and (orientation: portrait) {
-  .fq-quiz:has(.fq-work) .fq-status .adv-btn,
-  .fq-quiz:has(.fq-work) .fr-page .adv-btn { min-height: 48px; }
+  .fq-quiz .fq-status .adv-btn, .fq-quiz .fr-page .adv-btn { min-height: 48px; }
   .fq-reading .fr-choices button { min-height: 100px; }
 
-  /* 大版閱讀卡加上頁首和底部留白約需 1166px。較矮或未滿 780px 寬時，收緊間距保留確定鍵。 */
-  @media (max-width: 779px), (max-height: 1179px) {
-    .fq-paper.fq-quiz:has(.fq-work) { gap: 16px; padding: 22px; }
-    .fq-quiz.fq-reading:has(.fq-work) { gap: 14px; padding: 16px; }
-    .fq-quiz:has(.fq-work) .fq-ask { font-size: 2.25rem; }
+  /* 只補足上方大字規則未涵蓋的視窗。標點比一般短選項再大一級。 */
+  @media (width < 780px), (height < 960px) {
+    .fq-paper .fq-ask { font-size: 2.25rem; }
     .fq-options button, .fq-options.is-short button { min-height: 120px; font-size: 2.25rem; }
     .fq-options.is-long button, .fq-work.has-side .fq-options button { min-height: 100px; }
+  }
+  .fq-options.is-marks button { font-size: 3rem; }
+
+  /* Safari 的工具列會吃掉可用高度。縮減留白，保留題字、選項大小和短文注音行距。 */
+  @media (height < 1180px) {
+    .fq-paper.fq-quiz { gap: 14px; padding: 22px; }
+    .fq-quiz.fq-reading { gap: 12px; padding: 16px; }
+  }
+  @media (height < 1024px) {
+    .fq-paper.fq-quiz { gap: 10px; padding: 14px 18px; }
+    .fq-reading .fr-page { padding: 8px 14px; }
   }
 }
 
