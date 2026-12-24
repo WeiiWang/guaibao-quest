@@ -88,8 +88,8 @@
 .fq-pairs { display: flex; gap: 36px; width: min(480px,100%); }
 .fq-pairs > div { display: grid; flex: 1; gap: 14px; }
 .fq-pairs button.adv-btn { padding-inline: 6px; font-size: 1.4rem; min-height: 62px; --b: var(--sky-soft); --bd: #7ab2d6; }
-.fq-pairs button.adv-btn.primary { --b: var(--butter); --bd: var(--butter-deep); }
 .fq-pairs > div:last-child button.adv-btn { --b: var(--mint-soft); --bd: var(--mint); }
+.fq-pairs > div button.adv-btn[aria-pressed=true] { --b: var(--butter); --bd: var(--butter-deep); outline: 3px solid #9f6110; }
 .fq-pairs > div:last-child button.adv-btn:disabled { opacity: 1; }
 @media (max-width: 730px) {
   .fq-pairs { gap: 14px; }

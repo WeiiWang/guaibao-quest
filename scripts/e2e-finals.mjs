@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { freshApp, launch, openParentTab } from './e2e-lib.mjs'
 const browser = await launch()
+const optionName = text => ({ '？': '問號', '。': '句號', '、': '頓號', '！': '驚嘆號', '：': '冒號' })[text] ?? text
 
 async function practiceCase(browser, id, viewport = { width: 360, height: 640 }) {
   const t = await freshApp(browser, viewport)
@@ -60,6 +61,56 @@ async function blankFeedback() {
   await ctx.close()
 }
 
+async function retryAndRepeat() {
+  const { page, ctx, errors } = await freshApp(browser, { width: 390, height: 664 })
+  page.setDefaultTimeout(6000)
+  const by = name => page.getByTestId('finals-' + name)
+  await page.evaluate(async () => {
+    const { getDb } = await import('/src/db/db.ts')
+    const { emptyProgress, plan } = await import('/src/learning/finals/round.ts')
+    const db = getDb()
+    const p = emptyProgress()
+    const paper = plan('zh', 'exam', p, '2026-12-24')
+    paper.ids[0] = paper.ids[1] = 'zh11-伸'
+    p.drafts.zh = paper
+    await db.settings.update('main', { finals: p })
+    location.hash = 'finals'
+  })
+  await by('exam').click()
+  await page.getByRole('button', { name: '身', exact: true }).click()
+  await page.evaluate(async () => {
+    const db = (await import('/src/db/db.ts')).getDb()
+    const transaction = db.transaction
+    db.transaction = function (mode, tables, ...rest) {
+      if (mode !== 'rw' || !Array.isArray(tables) || !tables.includes(db.inventory)) {
+        return transaction.call(this, mode, tables, ...rest)
+      }
+      db.transaction = transaction
+      return new Promise((_, reject) => { window.failSave = () => reject(new Error('test')) })
+    }
+  })
+  await by('submit').click()
+  await page.waitForFunction(() => !!window.failSave)
+  assert.equal(await page.locator('.fq-options button:disabled').count(), 3)
+  await page.locator('.fq-options button').evaluateAll(nodes => nodes.forEach(n => n.click()))
+  const gap = page.locator('.fq-ask .fq-blank')
+  assert.equal(await gap.locator('b').innerText(), '身')
+  await page.evaluate(() => window.failSave())
+  await page.getByText('沒有存好，請再按一次。').waitFor()
+  assert.ok(await by('submit').isEnabled())
+  assert.equal(await page.locator('.fq-options button:disabled').count(), 0)
+  assert.equal(await gap.locator('b').innerText(), '身')
+  await by('submit').click()
+  await page.locator('.fq-status b').filter({ hasText: '2 / 20' }).waitFor()
+  assert.equal(await gap.locator('b').count(), 0)
+  assert.equal(await page.locator('.fq-options [aria-pressed=true]').count(), 0)
+  assert.ok(await by('submit').isDisabled())
+  const answers = await page.evaluate(async () => (await (await import('/src/db/db.ts')).getDb().settings.get('main')).finals.drafts.zh.answers)
+  assert.deepEqual(answers, ['身'])
+  assert.deepEqual(errors, [])
+  await ctx.close()
+}
+
 // ---------- 野餐旅程（故事開著） ----------
 const FOODS = 5
 /** 開好孩子、打開故事。done：已經拿到食物的課；partial：{ 課: 答對過幾題 }；seen：看過的故事 */
@@ -107,7 +158,7 @@ async function trip(viewport, { done = [], partial = {}, seen, voiceOn = true, .
     const q = await question()
     const press = name => page.getByRole('button', { name, exact: true }).click()
     if (q.kind === 'pick' || q.kind === 'scale') {
-      if (right) await press(q.answer)
+      if (right) await press(optionName(q.answer))
       else await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
     } else if (q.kind === 'order') for (const part of right ? q.parts : [...q.parts].reverse()) await press(part)
     else if (q.kind === 'number') for (const n of right ? q.answer : '0') await press(n)
@@ -535,7 +586,7 @@ try {
     const before = gap && await blank.boundingBox()
     if (q.kind === 'pick' || q.kind === 'scale') {
       if (wrong) await page.locator('.fq-options button').filter({ hasNotText: q.answer }).first().click()
-      else await click(q.answer)
+      else await click(optionName(q.answer))
     } else if (q.kind === 'number') {
       for (const n of wrong ? '0' : q.answer) await click(n)
     } else if (q.kind === 'order') {
@@ -635,8 +686,14 @@ try {
   const cards = page.locator('.fq-pairs > div:first-child button')
   for (const expr of await cards.allTextContents()) {
     const [a, b] = expr.split(' × ').map(Number)
-    await click(expr)
-    await click(String(a * b))
+    if (expr === (await cards.first().innerText())) {
+      await click(String(a * b))
+      assert.equal(await page.locator('.fq-pairs > div:last-child [aria-pressed=true]').innerText(), String(a * b))
+      await click(expr)
+    } else {
+      await click(expr)
+      await click(String(a * b))
+    }
   }
   await page.getByText('五顆都採到了！').waitFor()
   await click('回選關')
@@ -729,6 +786,7 @@ try {
   await page.context().close()
   await blankFeedback()
   await numberBlank()
+  await retryAndRepeat()
   await journey()
   await examClues()
   await oldSaves()

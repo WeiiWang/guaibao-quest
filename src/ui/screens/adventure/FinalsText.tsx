@@ -5,10 +5,15 @@ import { askFrom, clauses, sentences, words } from './lineBreaks'
 /** 填空格子裡要放什麼。sound：這一格的注音；text：已經選好的答案；widest：最長的選項有幾個字，選了之後格子才不會變寬、把下面的按鈕推走 */
 export interface Fill { sound?: string; text?: string; right?: boolean; widest?: number }
 
+export function markName(text: string) {
+  const names: Record<string, string> = { '？': '問號', '。': '句號', '、': '頓號', '！': '驚嘆號', '：': '冒號' }
+  return names[text]
+}
+
 /** 題庫用「□」記空格，但畫出來跟國字「口」一樣，孩子會唸成「口」，所以畫面上一律換成填空格子。 */
 function Blank({ sound, text, right, widest = 1 }: Fill) {
   return <span className={`fq-blank ${text ? 'is-filled' : ''} ${right ? 'is-right' : ''}`} role="img" data-sound={sound}
-    aria-label={sound ? `${text || '空格'}，注音${sound}` : text || '空格'} style={{ '--n': widest } as CSSProperties}>
+    aria-label={sound ? `${text || '空格'}，注音${sound}` : text ? markName(text) ?? text : '空格'} style={{ '--n': widest } as CSSProperties}>
     {sound && <i>{sound === 'ㄧ' && <small>注音 </small>}{sound}</i>}{text && <b>{text}</b>}
   </span>
 }

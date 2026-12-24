@@ -125,18 +125,24 @@ function makePairs() {
 export function MatchGame() {
   const { soundOn } = useLearningSettings()
   const [board, setBoard] = useState(makePairs)
-  const [picked, setPicked] = useState(0)
+  const [picked, setPicked] = useState<{ side: 'left' | 'right'; value: number } | null>(null)
   const [hint, setHint] = useState('')
   const [won, setWon] = useState<number[]>([])
   const complete = won.length === board.answers.length
-  function match(n: number) {
-    if (picked === n) {
+  function match(side: 'left' | 'right', n: number) {
+    if (!picked || picked.side === side) {
+      setPicked(picked?.value === n ? null : { side, value: n })
+      setHint('')
+      return
+    }
+    if (picked.value === n) {
       setWon([...won, n])
-      setPicked(0)
+      setPicked(null)
       setHint('')
       playSfx(won.length === 4 ? 'reward' : 'correct', soundOn)
     } else {
-      const [a,b] = board.questions.find(([x]) => x === picked)![1].split(' × ').map(Number)
+      const expression = side === 'left' ? n : picked.value
+      const [a,b] = board.questions.find(([x]) => x === expression)![1].split(' × ').map(Number)
       setHint(`差一點！想想 ${a} × ${b - 1} ＝ ${a * (b - 1)}，再加 ${a}。`)
       playSfx('wrong', soundOn)
     }
@@ -148,13 +154,13 @@ export function MatchGame() {
       <b>五顆都採到了！</b>
       <button className="adv-btn primary" onClick={() => { setBoard(makePairs()); setWon([]) }}>再玩一次</button>
     </> : <>
-      <span className="fq-hint" aria-live="polite">{hint || (picked ? '再選右邊的答案。' : '先選左邊的算式，再找右邊的答案。')}</span>
+      <span className="fq-hint" aria-live="polite">{hint || (!picked ? '把算式和答案配成一對。先點哪邊都可以。' : picked.side === 'left' ? '再選右邊的答案。' : '再選左邊的算式。')}</span>
       <div className="fq-pairs">
         <div>{board.questions.map(([n, text]) =>
-          <button key={n} className={`adv-btn ${n === picked ? 'primary' : ''}`} aria-pressed={picked === n} disabled={won.includes(n)} onClick={() => { setPicked(n); setHint('') }}>
+          <button key={n} className="adv-btn" aria-pressed={picked?.side === 'left' && picked.value === n} disabled={won.includes(n)} onClick={() => match('left', n)}>
             {text}{won.includes(n) && ' ＝ ' + n}
           </button>)}</div>
-        <div>{board.answers.map(n => <button key={n} className="adv-btn" onClick={() => match(n)} disabled={!picked || won.includes(n)}>
+        <div>{board.answers.map(n => <button key={n} className="adv-btn" aria-pressed={picked?.side === 'right' && picked.value === n} onClick={() => match('right', n)} disabled={won.includes(n)}>
           {won.includes(n) ? <Art name="food-apple" size={46} alt="採到蘋果" /> : n}
         </button>)}</div>
       </div>

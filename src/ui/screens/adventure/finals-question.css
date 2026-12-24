@@ -156,7 +156,7 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-paper.fq-quiz { gap: 10px; margin-top: 0; padding: 8px 14px; }
   .fq-quiz:has(.fq-feedback) .fq-status { min-height: 0; }
   /* 選過的字卡已經移到上面的格子，下面不再重複 */
-  .fq-order > div button:disabled { display: none; }
+  .fq-order > div button[data-placed=true] { display: none; }
   .fq-paper.fq-practice { gap: 8px; margin-top: 0; padding: 12px; }
   .fq-practice .fq-word-nav { gap: 9px 8px; }
   .fq-practice .fq-word-nav button { min-height: 48px; padding: 3px 2px; line-height: 1.25; }

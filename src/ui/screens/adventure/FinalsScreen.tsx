@@ -129,7 +129,7 @@ function Summary({ round, rewards, start, leave, remaining, waiting, voiceOn }: 
         {round.ids.map((id, i) => {
           const { q, lesson } = lookup(id)
           if (q.answer === round.answers[i]) return null
-          return <article key={id} className={hasDiagram(q) ? 'has-side' : ''}>
+          return <article key={i + id} className={hasDiagram(q) ? 'has-side' : ''}>
             <small>{unitName(lesson)} · {lesson.title}</small>
             <b className="fq-again"><Reading text={q.prompt} ask fill={{ sound: q.sound }} /></b><Diagram q={q} />
             <div className="fq-explain">
@@ -161,7 +161,7 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
   const toast = useToast()
   const basket = useRef<HTMLElement>(null)
   /** 這一題選到一半的答案，先填進題目的空格 */
-  const [draft, setDraft] = useState<{ id: string; text: string } | null>(null)
+  const [draft, setDraft] = useState<{ id: string; index: number; text: string } | null>(null)
   const [flight, setFlight] = useState<Flight | null>(null)
   /** 剛完成的站：回到選關時，寵物從這裡走到下一站 */
   const [walkFrom, setWalkFrom] = useState<string | null>(null)
@@ -273,11 +273,11 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
             <b>{index + 1} / {round.ids.length}</b>
           </div>
           <div className="fq-track" aria-hidden>
-            {round.ids.map((id, i) => <i key={id} className={i >= round.answers.length ? '' : exam ? 'sent' : round.answers[i] === lookup(id).q.answer ? 'right' : 'retry'} />)}
+            {round.ids.map((id, i) => <i key={i + id} className={i >= round.answers.length ? '' : exam ? 'sent' : round.answers[i] === lookup(id).q.answer ? 'right' : 'retry'} />)}
           </div>
           <h2 className="fq-ask" aria-live="polite"><Reading text={step.q.prompt} ask fill={{
             sound: step.q.sound, right: feedback, widest: step.q.kind === 'pick' ? Math.max(...step.q.options.map(o => o.length)) : step.q.kind === 'number' ? 2 : 1,
-            text: feedback ? step.q.answer : draft?.id === step.q.id ? draft.text : undefined,
+            text: feedback ? step.q.answer : draft?.id === step.q.id && draft.index === index ? draft.text : undefined,
           }} /></h2>
           {feedback ? <div className={`fq-feedback ${hasDiagram(step.q) ? 'has-side' : ''}`} role="status">
             <Diagram q={step.q} />
@@ -300,7 +300,7 @@ export function FinalsScreen({ onBack, play }: { onBack: () => void; play: PlayP
               }}>{last ? '看成果' : '下一題'}</button>
             </div>
           </div> :
-            <FinalsTask key={step.q.id} q={step.q} busy={busy} submit={submit} onDraft={text => setDraft({ id: step.q.id, text })} label={exam ? last ? '交卷' : '確定，下一題' : '確定答案'} />}
+            <FinalsTask key={index + step.q.id} q={step.q} busy={busy} submit={submit} onDraft={text => setDraft({ id: step.q.id, index, text })} label={exam ? last ? '交卷' : '確定，下一題' : '確定答案'} />}
           <Companion pose={feedback ? response === step.q.answer ? 'cheer' : 'happy' : 'think'} size={84} className="fq-buddy" />
         </section>}
       {flight && !exam && <FoodFly key={flight.id} flight={flight} basket={basket} />}
