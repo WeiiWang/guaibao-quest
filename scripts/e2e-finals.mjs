@@ -783,7 +783,72 @@ async function dailyPicnic() {
   await t.ctx.close()
 }
 
+async function homePicnic() {
+  const t = await trip({ width: 360, height: 640 }, { seen: ['finals-intro'] })
+  const { page, by, settings } = t
+  const entry = page.getByTestId('home-picnic')
+  const map = page.getByTestId('candy-map')
+  const back = () => page.getByRole('button', { name: '回首頁', exact: true }).click()
+  assert.equal(await entry.count(), 0)
+  await page.evaluate(async () => {
+    const { db } = await import('/src/db/db.ts')
+    const { emptyProgress } = await import('/src/learning/finals/round.ts')
+    await db.settings.update('main', { finals: { ...emptyProgress(), missed: ['zh7-1'] } })
+  })
+  await entry.waitFor()
+  assert.match(await entry.innerText(), /還沒開始/)
+  assert.equal(await map.locator('button').count(), 0)
+  await entry.click()
+  await t.answer()
+  await by('next').waitFor()
+  await back()
+  assert.match(await entry.innerText(), /1\/10/)
+  const day = '2026-12-26'
+  const parts = (await settings()).finals.picnics[day]
+  await entry.click()
+  assert.equal(await by('question').getAttribute('data-id'), parts[0].ids[1])
+  await back()
+  await page.evaluate(async ({ parts, day }) => {
+    const { lookup } = await import('/src/learning/finals/round.ts')
+    const { saveFinals } = await import('/src/db/finals.ts')
+    for (const r of parts) {
+      for (const id of r.ids.slice(r.answers.length, r.subject === 'math' ? 4 : 5)) {
+        r.answers.push(lookup(id).q.answer)
+        await saveFinals(r, undefined, day, day)
+      }
+    }
+  }, { parts, day })
+  await entry.getByText('9/10').waitFor()
+  await entry.click()
+  assert.equal((await t.answer()).id, parts[1].ids[4])
+  await by('next').click()
+  await page.getByTestId('picnic-done').getByText('回家').click()
+  assert.match(await entry.innerText(), /今天完成了/)
+  await entry.click()
+  await by('trail').waitFor()
+  await back()
+  await map.click()
+  await by('go').click()
+  await page.getByRole('button', { name: '回地圖', exact: true }).click()
+  await page.getByTestId('map').waitFor()
+  await page.evaluate(async () => {
+    const { db } = await import('/src/db/db.ts')
+    await db.settings.update('main', { dailyLimitMin: 15 })
+    await db.playTime.put({ date: '2027-01-12', seconds: 896, bonusSeconds: 0 })
+  })
+  await page.clock.setFixedTime(new Date('2027-01-12T12:00:00'))
+  await page.reload()
+  await entry.click()
+  await by('question').waitFor()
+  assert.match(await by('question').getAttribute('data-id'), /^math/)
+  await page.getByTestId('lock-screen').waitFor()
+  assert.equal(await by('question').count() + await entry.count(), 0)
+  assert.deepEqual(t.errors, [])
+  await t.ctx.close()
+}
+
 try {
+  await homePicnic()
   await dailyPicnic()
   const { page, errors } = await freshApp(browser, { width: 1024, height: 768 })
   page.setDefaultTimeout(4500)

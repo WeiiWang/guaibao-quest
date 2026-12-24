@@ -27,6 +27,8 @@ import { TrickCelebrate } from '../components/TrickCelebrate'
 import { MoreTray, type MoreItem } from '../components/MoreTray'
 import { Wardrobe } from '../components/Wardrobe'
 import { MemoryPop } from '../components/MemoryPop'
+import { answered, exams } from '../../learning/finals/picnic'
+import { Lamp } from './adventure/Picnic'
 import { usePlay74 } from '../play/usePlay74'
 import { useFestival } from '../play/useFestival'
 import { useCelebrationOpen } from '../celebrating'
@@ -133,6 +135,10 @@ export function Home({ childName, now, go, initialEdit, initialWardrobe }: Props
   // v5：每次進首頁（跨日也算）：今日小禮物 → 圖鑑滿 6 個的獎勵 → 阿悟學會新招。三件事都只是「發放並排進待展示佇列」，
   // 展示由 RoomView（禮物）與下面的新招慶祝負責，依序出現不會同時跳出
   const today = localDateStr(now)
+  const progress = settings?.finals
+  const showPicnic = today <= exams.zh && progress && !!(progress.hasAnswered || progress.solved.length || progress.missed.length)
+  const complete = progress?.lights?.includes(today)
+  const n = answered(progress?.picnics?.[today] ?? [])
   const celebrateGrowth = useCelebrate()
   useEffect(() => {
     void (async () => {
@@ -342,7 +348,7 @@ export function Home({ childName, now, go, initialEdit, initialWardrobe }: Props
         />
       )}
 
-      <nav className="main-nav o8-nav" aria-label="主選單">
+      <nav className="main-nav o8-nav" data-picnic={showPicnic || undefined} aria-label="主選單">
         <button
           className={`candy mint o8-primary ${showGuide ? 'guide' : ''} ${guide === 'adventure' ? 'o8-nudge' : ''}`}
           onClick={() => nav('map')}
@@ -374,6 +380,11 @@ export function Home({ childName, now, go, initialEdit, initialWardrobe }: Props
             </span>
           )}
         </button>
+        {showPicnic && <button className="candy o8-picnic" data-testid="home-picnic" data-done={complete}
+          onClick={() => nav({ name: 'finals', homeEntry: complete ? 'menu' : 'start' })}>
+          <span>今天的野餐</span>
+          <b><Lamp />{complete ? '今天完成了' : n ? `${n}/10` : '還沒開始'}</b>
+        </button>}
         <button className="candy butter o8-sub" onClick={() => nav('tasks')}>
           <Icon name="ui-tasks" emoji="📝" className="candy-icon" />
           <span className="candy-label">今日任務</span>

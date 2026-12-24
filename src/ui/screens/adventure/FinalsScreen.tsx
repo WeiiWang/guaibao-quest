@@ -176,7 +176,7 @@ function Summary({ round, rewards, start, leave, remaining, waiting, voiceOn }: 
   )
 }
 
-export function FinalsScreen({ onBack, onHome, play }: { onHome: () => void; onBack: () => void; play: PlayPages }) {
+export function FinalsScreen({ onBack, onHome, play, homeEntry }: { homeEntry?: 'start' | 'menu'; onHome: () => void; onBack: () => void; play: PlayPages }) {
   const today = localDateStr(useNow())
   const saved = useLiveQuery(async () => {
     const settings = await db.settings.get('main')
@@ -207,8 +207,22 @@ export function FinalsScreen({ onBack, onHome, play }: { onHome: () => void; onB
     window.scrollTo(0, 0)
     return cancelSpeech
   }, [index, feedback, round?.mode, bonus])
+  const [opening, setOpening] = useState(homeEntry === 'start')
+  useEffect(() => {
+    if (!opening) return
+    const day = localDateStr(now())
+    let active = true
+    openPicnic(day).then(parts => {
+      if (active) enterPicnic(day, parts)
+    }).catch(() => {
+      if (active) toast('沒有存好，請再按一次。', 'warn')
+    }).finally(() => {
+      if (active) setOpening(false)
+    })
+    return () => { active = false }
+  }, [opening, toast])
   // 在選關畫面才演開頭和大結局；寵物走到野餐會之後才接大結局
-  const idle = !round && !bonus && !walkFrom
+  const idle = !opening && !round && !bonus && !walkFrom
   useEffect(() => {
     if (!saved || !idle || !storyOn()) return
     const { seen, progress } = saved
@@ -219,7 +233,7 @@ export function FinalsScreen({ onBack, onHome, play }: { onHome: () => void; onB
     played.current.add(pages[0].story)
     play(pages)
   }, [saved, idle, play])
-  if (!saved) return <Loading />
+  if (!saved || opening) return <Loading />
   const { progress, seen } = saved
   const review = reviewState(subject, progress, today)
   const start: Start = (mode, unit) => {
@@ -329,10 +343,11 @@ export function FinalsScreen({ onBack, onHome, play }: { onHome: () => void; onB
   const total = stopsDone(progress)
   const justWon = feedback && flight?.id === round?.answers.length ? flight?.won : undefined
   const streak = round ? round.answers.reduce((n, a, i) => a === lookup(round.ids[i]).q.answer ? n + 1 : 0, 0) : 0
+  const backToMenu = (round || bonus) && !(homeEntry && picnic)
   const title = picnic ? '今天的野餐' : bonus ? subject === 'zh' ? '手寫練字' : '乘法配對' : round ? modes[round.mode] : '期末闖關'
   return (
     <main className="screen fq theme-butter" style={{ backgroundImage: `url("${import.meta.env.BASE_URL}art/scene-play-orchard.jpg")` }} data-testid="finals">
-      <ScreenHeader title={title} onBack={round || bonus ? leave : onBack} backLabel={round || bonus ? '回選關' : '回地圖'}
+      <ScreenHeader title={title} onBack={backToMenu ? leave : () => { if (!saving.current) onBack() }} backLabel={backToMenu ? '回選關' : homeEntry ? '回首頁' : '回地圖'}
         right={<strong className="fq-counter" ref={basket} data-testid="finals-basket"><Art name="ui-play-basket" size={38} />{total} / {lessons.length}</strong>} />
       {bonus ? subject === 'zh' ? <Writing progress={progress} /> : <MatchGame /> :
         !round ? <>

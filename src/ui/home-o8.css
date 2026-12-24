@@ -114,3 +114,40 @@
   .home .main-nav .candy.o8-nudge::after { opacity: 0.85; }
   .dock-item.o8-food-guide { box-shadow: 0 5px 0 rgba(224, 165, 44, 0.45), 0 0 0 6px rgba(255, 196, 64, 0.6); }
 }
+
+/* 野餐和地圖各有自己的點按範圍，手機共用上排。 */
+.home .main-nav.o8-nav[data-picnic] {
+  grid-template-columns: minmax(0,2fr) minmax(0,1.25fr) repeat(3,minmax(0,1fr));
+  gap: clamp(6px, 1.2vw, 14px);
+}
+.home .main-nav[data-picnic] .candy.o8-primary { padding-inline: 6px; gap: 4px; }
+.home .main-nav[data-picnic] .o8-primary-icon { width: clamp(38px, 7vw, 90px); height: auto; }
+.home .main-nav .candy.o8-picnic {
+  --c: #ffb858; --cd: #c76322; display: flex; flex-direction: column; gap: 5px;
+  align-items: center; justify-content: center; align-self: stretch; min-height: 0;
+  padding: 5px 3px 8px; font-size: clamp(1rem, 2.1vw, 1.55rem); font-weight: 900;
+  color: #582c15; white-space: nowrap; text-shadow: none;
+}
+.home .main-nav .candy.o8-picnic[data-done=true] { --c:#fff4cf; --cd:#c9a667; }
+.o8-picnic b {
+  display: flex; align-items: center; gap: 3px; background: #fff9eb; border-radius: 22px;
+  padding: 0 9px 0 4px; font-size: clamp(.88rem, 1.8vw, 1.1rem); line-height: 1.25;
+}
+.o8-picnic .pd-lamp { width: 23px; height: 28px; }
+@media (max-width: 900px) {
+  .home .main-nav[data-picnic] .o8-next { gap: 4px; padding: 2px 7px 2px 3px; }
+  .home .main-nav[data-picnic] .o8-next-pic { width: 30px; height: 30px; }
+  .home .main-nav[data-picnic] .o8-next-label b { font-size: .88rem; }
+  .home .main-nav[data-picnic] .o8-primary .candy-label { font-size: 1.15rem; }
+}
+@media (max-width: 710px) {
+  .home .main-nav[data-picnic] .candy-icon.o8-primary-icon { display: none; }
+}
+@media (max-width: 560px) {
+  .home .main-nav.o8-nav[data-picnic] { grid-template-columns: repeat(6, minmax(0,1fr)); }
+  .home .main-nav[data-picnic] .candy.o8-primary,
+  .home .main-nav[data-picnic] .candy.o8-picnic { grid-column: span 3; }
+  .home .main-nav[data-picnic] .o8-primary-text { justify-items: center; gap: 2px; }
+  .home .main-nav[data-picnic] .o8-sub { grid-column: span 2; }
+  .home .main-nav .candy.o8-picnic { font-size: 1.18rem; }
+}

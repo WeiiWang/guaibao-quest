@@ -72,7 +72,7 @@ export type Screen =
   | { name: 'map' }
   | { name: 'workshop'; wish?: string }
   | { name: 'parent' }
-  | { name: 'finals' }
+  | { name: 'finals'; homeEntry?: 'start' | 'menu' }
   | { name: 'stage'; chapterId: string; station: number; ceremony?: boolean }
   | { name: 'workshop'; wish?: string }
   | { name: 'gallery' }
@@ -310,7 +310,7 @@ function Main({ childName, childId }: { childName: string; childId: string }) {
         body = <MapScreen onBack={home} go={go} />
         break
       case 'finals':
-        body = <FinalsScreen onHome={home} onBack={() => go('map')} play={story.startPages} />
+        body = <FinalsScreen homeEntry={screen.homeEntry} onHome={home} onBack={screen.homeEntry ? home : () => go('map')} play={story.startPages} />
         break
       case 'stage':
         body = screen.ceremony ? (
