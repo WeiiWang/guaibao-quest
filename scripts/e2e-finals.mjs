@@ -867,7 +867,7 @@ async function tapTwice(page, button, checkTransition = false) {
 
 async function touchSafety() {
   const opts = { seen: ['finals-intro'], ctxOpts: { hasTouch: true, reducedMotion: 'reduce' } }
-  for (const [width, height] of [[360, 640], [390, 664]]) {
+  for (const [width, height] of [[360, 640], [390, 664], [621, 900]]) {
     const t = await trip({ width, height }, opts)
     const { page, by } = t
     await page.evaluate(async () => {
@@ -928,11 +928,35 @@ async function touchSafety() {
     }
     assert.equal(await page.evaluate(() => getSelection().toString()), '')
     assert.equal(await page.locator('.fq-order-chip').count(), 2)
+    await cards.last().click()
+    assert.ok(await by('submit').isEnabled())
+    assert.deepEqual(await by('submit').boundingBox(), submit, '排完最後一張後，確定留在原位')
     await t.ctx.close()
   }
 
-  const t = await trip({ width: 1180, height: 820 }, opts)
+  for (const [width, height] of [[390, 664], [820, 1180], [1180, 820]]) {
+    await checkTransitions({ width, height }, opts)
+  }
+}
+
+async function checkTransitions(viewport, opts) {
+  const t = await trip(viewport, opts)
+  const tablet = viewport.width >= 621
   const { page, by } = t
+  const layout = () => page.locator('.fq-quiz').evaluate(async el => {
+    // 換頁後等捲動復位與版面更新，再記錄作答前的位置。
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const box = node => {
+      const r = node.getBoundingClientRect()
+      return [r.x, r.y + scrollY, r.width, r.height].map(Math.round)
+    }
+    return [...el.querySelectorAll('.fq-blank, .fq-work output, .fq-send')].map(box)
+  })
+  const checkGap = async () => {
+    const gap = await page.locator('.fq-quiz').evaluate(el =>
+      el.querySelector('.fq-send').getBoundingClientRect().top - el.querySelector('.fq-work').getBoundingClientRect().bottom)
+    if (tablet) assert.ok(gap >= 0 && gap <= 44, '平板上確定要跟著答案，實際距離 ' + gap)
+  }
   await page.evaluate(async () => {
     const { db } = await import('/src/db/db.ts')
     const { emptyProgress, plan, lookup } = await import('/src/learning/finals/round.ts')
@@ -947,15 +971,26 @@ async function touchSafety() {
   })
   await t.go()
   await by('exam').click()
+  await by('submit').waitFor()
+  const before = await layout()
   await t.fill()
+  assert.deepEqual(await layout(), before)
+  await checkGap()
   const position = await center(by('submit'))
-  assert.ok(await page.locator('.fq-buddy').evaluate(el => {
+  if (tablet) assert.ok(await page.locator('.fq-buddy').evaluate(el => {
     const r = el.getBoundingClientRect()
     return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
   }), '底部按鈕不可蓋住寵物')
   await tapTwice(page, by('submit'), true)
   assert.equal(await by('question').getAttribute('data-id'), 'zh10-12')
-  assert.deepEqual(await center(by('submit')), position)
+  if (!tablet) assert.deepEqual(await center(by('submit')), position)
+  const empty = await layout()
+  const cards = page.locator('.fq-order > div button')
+  const second = await center(cards.nth(1))
+  await tapTwice(page, cards.first())
+  assert.equal(await page.locator('.fq-order-chip').count(), 1)
+  assert.deepEqual(await center(cards.nth(1)), second)
+  assert.deepEqual(await layout(), empty)
   assert.equal((await t.settings()).finals.drafts.zh.answers.length, 1)
   await page.locator('button.back').click()
   await page.getByTestId('picnic-go').click()
@@ -963,15 +998,24 @@ async function touchSafety() {
     if (i === 5) await tapTwice(page, page.getByTestId('picnic-break').locator('button.primary'), true)
     await by('question').waitFor()
     assert.ok(await by('submit').isDisabled())
+    const unfilled = await layout()
     await t.fill(i !== 3)
-    assert.deepEqual(await center(by('submit')), position)
+    assert.deepEqual(await layout(), unfilled, '選好答案後格子和確定不可移動')
+    await checkGap()
+    if (!tablet) assert.deepEqual(await center(by('submit')), position)
+    const submitPos = await center(by('submit'))
     if (i === 3) await tapTwice(page, by('submit'), true)
     else await by('submit').click()
     const next = by('next')
     await next.waitFor()
-    assert.deepEqual(await center(next), position)
+    if (!tablet) assert.deepEqual(await center(next), position)
     if (i === 3) {
       assert.equal(await next.getAttribute('aria-disabled'), 'true')
+      if (tablet) {
+        const moved = await center(next)
+        assert.notDeepEqual(moved, submitPos)
+        await page.touchscreen.tap(...moved)
+      }
       await next.evaluate(el => el.click())
       assert.equal(await by('question').getAttribute('data-id'), 'zh7-4')
     }

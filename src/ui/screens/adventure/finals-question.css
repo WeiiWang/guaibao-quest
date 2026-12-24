@@ -263,29 +263,34 @@ body:has(.screen.fq) .toast.warn { background: #a8432e; }
   .fq-paper.fq-quiz { gap: 14px; margin-top: 12px; padding-block: 22px; }
 }
 
-/* 作答與解說共用底部位置。長題仍可往下捲，短題的按鈕不隨題目高度移動。 */
-.screen.fq:has(.fq-quiz) {
-  display: flex; flex-direction: column;
-  --foot-edge: max(12px, env(safe-area-inset-bottom));
-  --card-end: 8px;
-  padding-bottom: var(--foot-edge);
-}
-.fq .fq-paper.fq-quiz { flex: 1 0 auto; padding-bottom: var(--card-end); }
-.fq-quiz > .fq-feedback { flex: 1 0 auto; }
-.fq-quiz .fq-foot {
-  position: sticky; bottom: calc(var(--foot-edge) + var(--card-end)); margin-top: auto;
-  background: linear-gradient(#fffdf500, #fffdf5 8px);
-}
-.fq-quiz .fq-undo { position: absolute; left: 0; }
 .fq-quiz .fq-send[aria-disabled=true]:active { transform: none; }
+/* 全站減少動態仍有極短的轉場，WebKit 有時會留著選關頁的留白直到第一次點選。 */
+@media (max-width: 620px) and (prefers-reduced-motion: reduce) {
+  .screen.fq:has(.fq-quiz), .fq:has(.fq-quiz) .screen-header, .fq-quiz, .fq-quiz .fq-status { transition-property: none; }
+}
+/* 手機隨時按得到確定，平板沿用內容下方的按鈕。 */
 @media (max-width: 620px) {
+  .screen.fq:has(.fq-quiz) {
+    display: flex; flex-direction: column;
+    --foot-edge: max(12px, env(safe-area-inset-bottom));
+    --card-end: 8px;
+    padding-bottom: var(--foot-edge);
+  }
+  .fq .fq-paper.fq-quiz { flex: 1 0 auto; padding-bottom: var(--card-end); }
+  .fq-quiz > .fq-feedback { flex: 1 0 auto; }
+  .fq-quiz .fq-foot {
+    position: sticky; bottom: calc(var(--foot-edge) + var(--card-end)); margin-top: auto;
+    background: linear-gradient(#fffdf500, #fffdf5 8px);
+  }
+  .fq-quiz .fq-undo { position: absolute; left: 0; }
   .fq-quiz .fq-foot .fq-send { max-width: calc(100% - 132px); padding-inline: 4px; }
   .fq-quiz .fq-undo { font-size: 1rem; padding-inline: 4px; min-height: 54px; }
 }
 @media (min-width: 621px) {
-  .screen.fq:has(.fq-quiz) { --card-end: 20px; --foot-edge: max(24px, env(safe-area-inset-bottom)); }
-  .fq-quiz .fq-feedback.has-side { grid-template-rows: 1fr auto; }
-  .fq-quiz .fq-undo { left: auto; right: 0; }
   .fq-order output { min-height: 142px; align-content: center; }
   .fq-order output.fq-order-tray { align-content: center; }
+}
+@media (min-width: 621px) and (max-width: 779px) {
+  /* 窄平板也讓最長的一組字卡排在兩行內，排完不會把確定往下擠。 */
+  .fq-order output button.fq-order-chip { font-size: 1.25rem; padding-inline: 8px; }
 }
