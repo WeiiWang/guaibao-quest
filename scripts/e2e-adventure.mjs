@@ -251,10 +251,18 @@ async function checkLatePraise(browser, action) {
   const praise = gentle ? 'praise.gentle.3' : 'praise.6'
   await playQuestion(page, 0)
   await page.waitForFunction((file) => window.voice?.src.endsWith(file), manifest[`q.${ids[1]}.prompt`].file)
-  await page.evaluate((gentle) => {
+  await page.evaluate(({ gentle, third }) => {
     window.originalRandom = Math.random
     Math.random = () => (gentle ? 2 : 5) / 7
-  }, gentle)
+    // 第三題一掛上就從頁面送 ended，避免 Playwright 往返期間已開始播下一句。
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid=question]')?.dataset.questionId !== third) return
+      observer.disconnect()
+      window.endedPraise = window.voice.src
+      window.voice.dispatchEvent(new Event('ended'))
+    })
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-question-id'] })
+  }, { gentle, third: ids[2] })
   await clickChoice(page, BANK[ids[1]].answer)
   await page.getByTestId('next-question').waitFor()
   await page.evaluate(() => { Math.random = window.originalRandom })
@@ -263,12 +271,8 @@ async function checkLatePraise(browser, action) {
     if (action === '下一題') await page.getByTestId('next-question').tap()
     else await page.locator('.adv-dots').tap()
   }
-  await page.locator(`[data-question-id="${ids[2]}"]`).waitFor()
-  const ended = await page.evaluate(() => {
-    const src = window.voice.src
-    window.voice.dispatchEvent(new Event('ended'))
-    return src
-  })
+  await page.waitForFunction(() => window.endedPraise)
+  const ended = await page.evaluate(() => window.endedPraise)
   check(`${action}：換題後收到 ${praise} 結束事件`, ended.endsWith(manifest[praise].file))
   await page.waitForFunction((src) => window.voice.src !== src, ended)
   const current = await page.getByTestId('question').getAttribute('data-question-id')
