@@ -156,6 +156,7 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
   const nextTimer = useRef<number | undefined>(undefined)
   /** 自動前進的最短停留計時器（最長的那個在 nextTimer） */
   const minTimer = useRef<number | undefined>(undefined)
+  const advanceGen = useRef(0)
   const reducedMotion = useReducedMotion()
   // v8：場景背景（圖載入成功才套用；缺圖或載入失敗就是原本的漸層）
   const sceneKey = stageSceneKey(chapterId)
@@ -192,6 +193,7 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
 
   useEffect(
     () => () => {
+      advanceGen.current++
       window.clearTimeout(nextTimer.current)
       window.clearTimeout(minTimer.current)
       cancelSpeech()
@@ -288,6 +290,8 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
     window.clearTimeout(minTimer.current)
     if (!plan || advancing.current) return
     advancing.current = true
+    // 手動換題或等到上限時，上一句稱讚可能還沒唸完。先讓這題的回呼失效。
+    advanceGen.current++
     try {
       if (idx + 1 >= plan.length) {
         await finish()
@@ -336,7 +340,10 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
     const capMs = hinted ? AUTO_HINTED_CAP_MS : AUTO_CAP_MS
     let speechDone = !voiceOn
     let minDone = false
-    const fire = () => void advance()
+    const gen = advanceGen.current
+    const fire = () => {
+      if (gen === advanceGen.current) void advance()
+    }
     const tryGo = () => {
       if (auto && speechDone && minDone) fire()
     }
