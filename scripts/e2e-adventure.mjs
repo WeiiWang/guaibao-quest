@@ -1,10 +1,9 @@
 // 冒險一站完整流程 E2E（Playwright）：地圖 → 關卡（含答錯拿提示）→ 材料入帳 → 章末寶箱 → 工坊 → 家長學習報告 → 時間鎖。
 // 用法：先啟動 dev server（例如 pnpm dev --port 5182 --strictPort），再
 //   BASE_URL=http://localhost:5182 node scripts/e2e-adventure.mjs
-// 需要 Chromium：預設找 ~/Library/Caches/ms-playwright 內已安裝的，或用 CHROME_PATH 指定。
-import { chromium } from 'playwright-core'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+// 預設 Chromium，也可設 E2E_BROWSER=webkit。
+import { idb, launch } from './e2e-lib.mjs'
+import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -13,17 +12,6 @@ const CONTENT = join(dirname(fileURLToPath(import.meta.url)), '../src/learning/c
 const BANK = Object.fromEntries(
   ['number', 'classify', 'pattern'].flatMap((f) => JSON.parse(readFileSync(join(CONTENT, `${f}.json`), 'utf8'))).map((q) => [q.id, q]),
 )
-
-function findChrome() {
-  if (process.env.CHROME_PATH) return process.env.CHROME_PATH
-  const root = join(homedir(), 'Library/Caches/ms-playwright')
-  if (!existsSync(root)) return undefined
-  for (const d of readdirSync(root).filter((x) => x.startsWith('chromium-')).sort().reverse()) {
-    const p = join(root, d, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing')
-    if (existsSync(p)) return p
-  }
-  return undefined
-}
 
 let failed = 0
 const check = (name, ok, detail = '') => {
@@ -223,8 +211,82 @@ async function playStation(page, wrongPlan) {
   return infos
 }
 
-const browser = await chromium.launch({ executablePath: findChrome() })
+// 真正載入語音包，只控制播放器的 ended 時機，讓稱讚在換題後、下一句開始前結束。
+async function checkLatePraise(browser, action) {
+  const { ctx, page } = await freshApp(browser, { width: 820, height: 1094 }, { hasTouch: true })
+  const ids = ['pattern-1-01', 'classify-1-01', 'pattern-1-02', 'classify-1-02', 'number-1-01']
+  const gentle = action === '自動換題'
+  const manifest = JSON.parse(readFileSync(new URL('../public/voice/manifest.json', import.meta.url), 'utf8'))
+  const praise = gentle ? 'praise.gentle.3' : 'praise.6'
+  await idb(page, (db, { ids, gentle }) => new Promise((resolve, reject) => {
+    const store = db.transaction('settings', 'readwrite').objectStore('settings')
+    store.get('main').onsuccess = (e) => store.put({
+      ...e.target.result, ageBand: gentle ? '3' : '4-5',
+      stageDraft: {
+        chapterId: 'huaguoshan', station: 1, run: 1, sessionId: 'late-praise', savedAt: Date.now(),
+        plan: ids.map((id) => ({ id, review: false, followUp: false })),
+      },
+    })
+    store.transaction.oncomplete = () => resolve(1)
+    store.transaction.onabort = () => reject(store.transaction.error)
+  }), { ids, gentle })
+  await page.evaluate(() => {
+    localStorage.setItem('gq-autoadvance-test', '1')
+    localStorage.setItem('gq-voice-pack-test', '1')
+  })
+  await page.reload()
+  await page.getByTestId('room').waitFor()
+  await page.evaluate(() => {
+    HTMLMediaElement.prototype.play = function () {
+      if (this.src.includes('/voice/')) window.voice = this
+      return Promise.resolve()
+    }
+  })
+  await toHash(page, 'map')
+  await page.getByTestId('station-1').click()
+  await playQuestion(page, 0)
+  await page.waitForFunction((file) => window.voice?.src.endsWith(file), manifest[`q.${ids[1]}.prompt`].file)
+  await page.evaluate((gentle) => {
+    window.originalRandom = Math.random
+    Math.random = () => (gentle ? 2 : 5) / 7
+  }, gentle)
+  await clickChoice(page, BANK[ids[1]].answer)
+  await page.getByTestId('next-question').waitFor()
+  await page.evaluate(() => { Math.random = window.originalRandom })
+  if (!gentle) {
+    await page.waitForTimeout(1400) // 已過最短停留，尚未到自動換題上限
+    if (action === '下一題') await page.getByTestId('next-question').tap()
+    else await page.locator('.adv-dots').tap()
+  }
+  await page.locator(`[data-question-id="${ids[2]}"]`).waitFor()
+  const ended = await page.evaluate(() => {
+    const src = window.voice.src
+    window.voice.dispatchEvent(new Event('ended'))
+    return src
+  })
+  check(`${action}：換題後收到 ${praise} 結束事件`, ended.endsWith(manifest[praise].file))
+  await page.waitForFunction((src) => window.voice.src !== src, ended)
+  const current = await page.getByTestId('question').getAttribute('data-question-id')
+  const readingThird = await page.evaluate((file) => window.voice.src.endsWith(file), manifest[`q.${ids[2]}.prompt`].file)
+  check(`${action}：只前進一題並唸第三題`, current === ids[2] && readingThird, current)
+  // 即使發生跳題也答完剩下的題，查結算及實際入帳。
+  for (let i = ids.indexOf(current); i < ids.length - 1; i++) await playQuestion(page, 0)
+  await clickChoice(page, BANK[ids.at(-1)].answer)
+  await page.getByTestId('next-question').click()
+  await page.locator('[data-testid=station-result], .adv-error').waitFor()
+  const attempts = (await dump(page, 'attempts')).map((a) => a.questionId)
+  check(`${action}：五題各有一筆作答`, attempts.length === ids.length && ids.every((id) => attempts.includes(id)), attempts.join(','))
+  const ledger = await dump(page, 'materialLedger')
+  const reward = ledger.length === 1 && ledger[0].id === 'station:late-praise' && ledger[0].delta === 4
+  const message = await page.locator('.adv-error, [data-testid=reward-text]').allInnerTexts()
+  check(`${action}：結算一次並拿到獎勵`, (await page.getByTestId('station-result').count()) === 1 && reward, message.join())
+  await ctx.close()
+}
+
+const browser = await launch()
 try {
+  for (const action of ['下一題', '點空白', '自動換題']) await checkLatePraise(browser, action)
+
   const { ctx, page, errors } = await freshApp(browser, { width: 1024, height: 768 })
 
   // ---------- 地圖 ----------
@@ -348,6 +410,7 @@ try {
   // ---------- 家長：學習報告與 attempts 一致 ----------
   await page.goto(BASE)
   await page.getByRole('button', { name: /家長入口/ }).click()
+  await page.waitForSelector('button.key')
   await page.evaluate(async () => {
     for (const d of '1234') [...document.querySelectorAll('button.key')].find((b) => b.textContent === d).click()
     await new Promise((r) => setTimeout(r, 300))
@@ -420,6 +483,7 @@ try {
     const used = (await dump(page, 'playTime'))[0]
     check('前景時間有寫回資料庫', used.seconds >= 15 * 60 - 3)
     await page.getByTestId('lock-extend').click()
+    await page.waitForSelector('button.key')
     await page.evaluate(async () => {
       for (const d of '9999') [...document.querySelectorAll('button.key')].find((b) => b.textContent === d).click()
       await new Promise((r) => setTimeout(r, 300))
