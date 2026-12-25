@@ -166,7 +166,7 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
   const [choreoReady, setChoreoReady] = useState(false)
   const finishing = useRef(false)
   const writes = useRef<Promise<unknown>[]>([])
-  const advancing = useRef(false)
+  const advancingFrom = useRef<number | null>(null)
 
   // 載入這一站的題目
   useEffect(() => {
@@ -286,10 +286,11 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
   }, [chapterId, station, daily, challenge, isReplay, soundOn, voiceOn])
 
   const advance = useCallback(async () => {
+    // 寫入完成到新題畫出來之間，舊按鈕仍可能被點到。同一題只接受一次前進。
+    if (!plan || advancingFrom.current === idx) return
+    advancingFrom.current = idx
     window.clearTimeout(nextTimer.current)
     window.clearTimeout(minTimer.current)
-    if (!plan || advancing.current) return
-    advancing.current = true
     // 手動換題或等到上限時，上一句稱讚可能還沒唸完。先讓這題的回呼失效。
     advanceGen.current++
     try {
@@ -301,15 +302,16 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
       await Promise.all(writes.current)
       const next = await repo.adaptStation({ chapterId, station, sessionId: sessionId.current, plan, from: idx + 1 })
       setPlan(next)
-      setIdx((i) => i + 1)
+      setIdx(idx + 1)
       setHintStage(0)
       setTapped(new Set())
       setSolved(false)
       setPraise('')
       setCombo(0)
       setFeel(null)
-    } finally {
-      advancing.current = false
+    } catch (error) {
+      advancingFrom.current = null // 寫入失敗時仍可按「下一題」重試
+      throw error
     }
   }, [plan, idx, finish, chapterId, station])
 
@@ -477,7 +479,7 @@ export function StageScreen({ chapterId, station, onExit, onNextStation, onCerem
 
   /** 答對之後點畫面的空白處：不用等，馬上前進（按鈕、卡片自己的點擊不算）。自動前進關閉時（自動化測試）也不作用 */
   const skipAuto = (e: ReactPointerEvent<HTMLElement>) => {
-    if (!solved || !autoAdvanceOn() || advancing.current || leaving) return
+    if (!solved || !autoAdvanceOn() || leaving) return
     if ((e.target as HTMLElement).closest('button, a, input, [role=button], [role=dialog]')) return
     void advance()
   }

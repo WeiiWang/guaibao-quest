@@ -211,13 +211,11 @@ async function playStation(page, wrongPlan) {
   return infos
 }
 
-// 真正載入語音包，只控制播放器的 ended 時機，讓稱讚在換題後、下一句開始前結束。
-async function checkLatePraise(browser, action) {
+// 真正載入語音包，只控制播放器的 ended 時機。
+async function openVoiceStation(browser, gentle = false) {
   const { ctx, page } = await freshApp(browser, { width: 820, height: 1094 }, { hasTouch: true })
   const ids = ['pattern-1-01', 'classify-1-01', 'pattern-1-02', 'classify-1-02', 'number-1-01']
-  const gentle = action === '自動換題'
   const manifest = JSON.parse(readFileSync(new URL('../public/voice/manifest.json', import.meta.url), 'utf8'))
-  const praise = gentle ? 'praise.gentle.3' : 'praise.6'
   await idb(page, (db, { ids, gentle }) => new Promise((resolve, reject) => {
     const store = db.transaction('settings', 'readwrite').objectStore('settings')
     store.get('main').onsuccess = (e) => store.put({
@@ -244,6 +242,13 @@ async function checkLatePraise(browser, action) {
   })
   await toHash(page, 'map')
   await page.getByTestId('station-1').click()
+  return { ctx, page, ids, manifest }
+}
+
+async function checkLatePraise(browser, action) {
+  const gentle = action === '自動換題'
+  const { ctx, page, ids, manifest } = await openVoiceStation(browser, gentle)
+  const praise = gentle ? 'praise.gentle.3' : 'praise.6'
   await playQuestion(page, 0)
   await page.waitForFunction((file) => window.voice?.src.endsWith(file), manifest[`q.${ids[1]}.prompt`].file)
   await page.evaluate((gentle) => {
@@ -283,8 +288,57 @@ async function checkLatePraise(browser, action) {
   await ctx.close()
 }
 
+// 每個事件迴圈都按一次，涵蓋寫入已完成、舊按鈕還沒移除的間隙。
+async function repeatAdvance(page) {
+  await page.getByTestId('next-question').waitFor()
+  return page.evaluate(() => new Promise((resolve, reject) => {
+    const channel = new MessageChannel()
+    const start = performance.now()
+    let count = 0
+    channel.port1.onmessage = () => {
+      const button = document.querySelector('[data-testid=next-question]')
+      if (!button || performance.now() - start > 5000) {
+        channel.port1.close()
+        channel.port2.close()
+        if (button) reject(new Error('換題逾時'))
+        else resolve(count)
+        return
+      }
+      button.click()
+      document.querySelector('.adv-dots').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' }))
+      count++
+      channel.port2.postMessage(0)
+    }
+    channel.port2.postMessage(0)
+  }))
+}
+
+async function checkRapidAdvance(browser) {
+  const { ctx, page, ids, manifest } = await openVoiceStation(browser)
+  try {
+    for (let i = 0; i < 3; i++) await playQuestion(page, 0)
+    await clickChoice(page, BANK[ids[3]].answer)
+    const hits = await repeatAdvance(page)
+    // 多前進一次會越過最後一題，畫面上不再有題目。
+    await page.waitForFunction((file) => !document.querySelector('[data-testid=question]') || window.voice?.src.endsWith(file), manifest[`q.${ids[4]}.prompt`].file)
+    const current = await page.evaluate(() => document.querySelector('[data-testid=question]')?.dataset.questionId)
+    const attempts = await dump(page, 'attempts')
+    check('密集點按只從第四題到第五題，尚未作答', hits > 0 && current === ids[4] && attempts.length === 4 &&
+      !attempts.some((a) => a.questionId === ids[4]), `${hits} 輪，${current ?? '無題目'}，${attempts.length} 筆`)
+    if (current !== ids[4]) return
+    await clickChoice(page, BANK[ids[4]].answer)
+    await repeatAdvance(page)
+    await page.getByTestId('station-result').waitFor()
+    const ledger = await dump(page, 'materialLedger')
+    check('密集點按完成仍只有五筆作答和一筆獎勵', (await dump(page, 'attempts')).length === 5 && ledger.length === 1 && ledger[0].delta === 4)
+  } finally {
+    await ctx.close()
+  }
+}
+
 const browser = await launch()
 try {
+  await checkRapidAdvance(browser)
   for (const action of ['下一題', '點空白', '自動換題']) await checkLatePraise(browser, action)
 
   const { ctx, page, errors } = await freshApp(browser, { width: 1024, height: 768 })
